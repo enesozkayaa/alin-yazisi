@@ -5,7 +5,7 @@
 // =============================================================
 
 const Oyun = (() => {
-  const SURUM = 1;   // sw.js ONBELLEK numarasıyla aynı tut; oyuncular farklı sürümdeyse uyarı çıkar
+  const SURUM = 2;   // sw.js ONBELLEK numarasıyla aynı tut; oyuncular farklı sürümdeyse uyarı çıkar
   const $ = id => document.getElementById(id);
   const O = Okul, ES = Motor.ESYALAR;
   const dokun = matchMedia('(pointer: coarse)').matches;
@@ -331,17 +331,25 @@ const Oyun = (() => {
   function envCiz() {
     if (!G) return;
     const l = G.envanter;
-    if (G.secili >= l.length) G.secili = Math.max(0, l.length - 1);
+    // dürbün seçilmez (o sağ tık / Z ile kullanılır): seçim hep başka bir eşyada durur
+    if (G.secili >= l.length || l[G.secili]?.[0] === 'durbun') { const j = l.findIndex(x => x[0] !== 'durbun'); G.secili = j >= 0 ? j : 0; }
     const kutu = [];
     for (let i = 0; i < 3; i++) {
       const e = l[i];
       if (!e) { kutu.push(`<div class="slot bos"></div>`); continue; }
       const D = ES[e[0]];
       const hak = e[0] === 'kamera' ? `<small>${e[1]}</small>` : e[0] === 'durbun' ? `<small>${Math.ceil(e[1])}s</small>` : '';
-      kutu.push(`<div class="slot ${i === G.secili ? 'secili' : ''}" data-i="${i}" title="${kacis(D.ad)}: ${kacis(D.aciklama)}">${D.em}${hak}${i === G.secili && !dokun ? '<span class="tusYazi">F</span>' : ''}</div>`);
+      const durbun = e[0] === 'durbun', secili = i === G.secili && !durbun;
+      const tus = dokun ? '' : durbun ? '<span class="tusYazi">Sağ tık</span>' : secili ? '<span class="tusYazi">F</span>' : '';
+      kutu.push(`<div class="slot ${secili ? 'secili' : ''} ${durbun ? 'durbunSlot' : ''}" data-i="${i}" title="${kacis(D.ad)}: ${kacis(D.aciklama)}">${D.em}${hak}${tus}</div>`);
     }
     $('envanter').innerHTML = kutu.join('');
-    $('envanter').querySelectorAll('[data-i]').forEach(s => s.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); G.secili = +s.dataset.i; Ses.tik(); envCiz(); }));
+    $('envanter').querySelectorAll('[data-i]').forEach(s => s.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      const i = +s.dataset.i;
+      if (G.envanter[i]?.[0] === 'durbun') { G.durbunDokun = !G.durbunDokun; Ses.tik(); return; }   // dürbüne dokununca aç/kapa
+      G.secili = i; Ses.tik(); envCiz();
+    }));
     $('envanter').classList.toggle('gizli', !G.ben || !G.ayar.esya);
     const sec = l[G.secili];
     $('esyaBtn').classList.toggle('gizli2', !sec || sec[0] === 'durbun');
@@ -349,9 +357,19 @@ const Oyun = (() => {
     $('durbunBtn').classList.toggle('gizli2', !durbunVar());
   }
   const durbunVar = () => !!G?.envanter.some(e => e[0] === 'durbun');
-  function esyaDegistir(yon) { if (!G || !G.envanter.length) return; G.secili = (G.secili + yon + G.envanter.length) % G.envanter.length; Ses.tik(); envCiz(); }
+  // R / fare tekeri: dürbünü atlayarak sıradaki eşyaya geç
+  function esyaDegistir(yon) {
+    if (!G) return;
+    const l = G.envanter, n = l.length; if (!n) return;
+    let i = G.secili;
+    for (let k = 0; k < n; k++) { i = (i + yon + n) % n; if (l[i][0] !== 'durbun') break; }
+    if (l[i][0] === 'durbun') return;
+    G.secili = i; Ses.tik(); envCiz();
+  }
   function esyaKullan(i = G?.secili) {
     if (!G || !G.ben || G.faz !== 'oyun') return;
+    // sol tık / F dürbünü açmaz; dürbün sağ tık / Z ile
+    if (G.envanter[i]?.[0] === 'durbun' && i === G.secili) { const j = G.envanter.findIndex(x => x[0] !== 'durbun'); if (j < 0) { akis('🔭 Dürbünü kullanmak için sağ tık / Z basılı tut.'); return; } i = G.secili = j; }
     const e = G.envanter[i]; if (!e) { if (G.ayar.esya) akis('🎒 Eşyan yok. Sarı ? kutulara yürü.'); return; }
     if (G.t < 0) { akis('⏳ Zil daha çalmadı!'); return; }
     const tur = e[0], D = ES[tur];
