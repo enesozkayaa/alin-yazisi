@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!--
+  Alın Yazısı - uygulama simgesi. Adres sonuna ?boyut=512 yazılır.
+  PNG için: msedge --headless=new --user-data-dir=<geçici klasör> --hide-scrollbars --window-size=512,512 --screenshot=ikonlar/ikon-512.png "file:///.../araclar/ikon-ciz.html?boyut=512"
+-->
+<html>
+<head>
+<meta charset="UTF-8">
+<style>html, body { margin: 0; background: #12261e; overflow: hidden; } canvas { display: block; }</style>
+</head>
+<body>
+<script>
+  const boyut = +(new URLSearchParams(location.search).get('boyut') || 512);
+  const c = document.createElement('canvas'); c.width = c.height = boyut; document.body.appendChild(c);
+  const g = c.getContext('2d'); g.scale(boyut / 512, boyut / 512);
+  // kara tahta + tahta çerçeve
+  g.fillStyle = '#8a5a2a'; g.fillRect(0, 0, 512, 512);
+  const tahta = g.createRadialGradient(256, 220, 40, 256, 256, 380); tahta.addColorStop(0, '#2f6a50'); tahta.addColorStop(1, '#173a2c');
+  g.fillStyle = tahta; g.fillRect(22, 22, 468, 468);
+  // tebeşir karalamaları
+  g.strokeStyle = '#ffffff22'; g.lineWidth = 6; g.lineCap = 'round';
+  [[60, 90, 170, 80], [330, 70, 450, 95], [70, 440, 190, 455], [320, 455, 450, 438]].forEach(([a, b, c2, d]) => { g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo((a + c2) / 2, b - 20, c2, d); g.stroke(); });
+  g.fillStyle = '#ffffff30'; g.font = 'bold 40px Arial'; g.fillText('2+2=?', 52, 140); g.fillText('x = ?', 360, 140);
+  // kafa
+  g.save(); g.translate(256, 300);
+  g.fillStyle = '#2a1a10'; g.beginPath(); g.ellipse(0, -40, 158, 150, 0, Math.PI, 0); g.fill();   // saç
+  g.fillStyle = '#f2c8a0'; g.beginPath(); g.ellipse(0, 10, 150, 160, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#2a1a10'; g.beginPath(); g.ellipse(0, -120, 150, 60, 0, Math.PI, 0); g.fill();
+  // gözler (şaşkın)
+  g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-55, 40, 30, 34, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(55, 40, 30, 34, 0, 0, 7); g.fill();
+  g.fillStyle = '#1a1a1a'; g.beginPath(); g.arc(-50, 46, 15, 0, 7); g.fill(); g.beginPath(); g.arc(60, 46, 15, 0, 7); g.fill();
+  // ağız
+  g.fillStyle = '#8a3a2a'; g.beginPath(); g.ellipse(0, 110, 26, 18, 0, 0, 7); g.fill();
+  g.restore();
+  // alın bandı
+  g.save(); g.translate(256, 222); g.rotate(-0.04);
+  g.fillStyle = '#ffffff'; g.fillRect(-200, -52, 400, 104);
+  g.fillStyle = '#d02020'; g.fillRect(-200, -52, 400, 14); g.fillRect(-200, 38, 400, 14);
+  g.fillStyle = '#111'; g.font = 'bold 92px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('4821', 0, 6);
+  g.restore();
+  // ter damlası
+  g.fillStyle = '#9ad8ff'; g.beginPath(); g.moveTo(392, 300); g.quadraticCurveTo(410, 335, 392, 345); g.quadraticCurveTo(374, 335, 392, 300); g.fill();
+</script>
+</body>
+</html>
