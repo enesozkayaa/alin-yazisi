@@ -255,7 +255,8 @@ float zPuruz = 1.0, zOyuk = 1.0, zEk = 0.0;
     { const g = ren.shadowMap, f = g.render; g.render = (...a) => { ortuBitir(); for (const q of golgeDar) q.setDrawRange(0, q.userData.kademe[0]); f.apply(g, a); for (const q of golgeDar) q.setDrawRange(0, q.userData.kademe[1]); }; }
     ren.info.autoReset = false;
     otomatik = kayit === 'oto';
-    kalite = otomatik ? tahminiKalite() : kayit;
+    const hat = otomatik && hatirlanan(); if (hat) { dinamik = Math.min(1, Math.max(0.6, hat.d || 1)); dususAn = hat.z || 0; }
+    kalite = otomatik ? hat?.k || tahminiKalite() : kayit;
     if (!ren.capabilities.isWebGL2 || !ren.extensions.has('EXT_color_buffer_float') && !ren.extensions.has('EXT_color_buffer_half_float')) { kalite = 'dusuk'; otomatik = false; }
     A = SEVIYE[kalite];
     ren.toneMapping = A.post ? T.NoToneMapping : T.ACESFilmicToneMapping;
@@ -273,15 +274,24 @@ float zPuruz = 1.0, zOyuk = 1.0, zEk = 0.0;
   }
 
   // ---------- Kalite değiştirme ----------
+  const birlestirSec = ad => M.birlestir[ad] ??= M.birlestirYap({ ...(ad.includes('a') && { AO_VAR: 1 }), ...(ad.includes('i') && { ISIN_VAR: 1 }) });
+  // Oyunun ortasında derleme beklenmesin: bu ayarda ve bir alt ayarda gerekebilecek son boyama programları yükleme perdesinin arkasında birer kez çizilir
+  function provaSon() {
+    if (!A.post) return; const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false });
+    for (const ad of A.ao ? ['a', 'ai', ''] : ['', 'i']) if (ad !== 'i' || A.isin) gec(birlestirSec(ad), rt); ren.setRenderTarget(null); rt.dispose();
+  }
+  // Otomatik ayar bu cihazda neyin akıcı çalıştığını hatırlar, sonraki açılışta doğrudan oradan başlar (z: en son ne zaman bir alt ayara inildi)
+  let dususAn = 0; const hatirla = k => { try { localStorage.setItem('ay.oto', JSON.stringify({ g: gpuAdi(), k, d: dinamik, z: dususAn })); } catch (e) { } };
+  function hatirlanan() { try { const h = JSON.parse(localStorage.getItem('ay.oto')); return h && h.g === gpuAdi() && SEVIYE[h.k] && h.k !== 'ultra' ? h : null; } catch (e) { return null; } }
   const dinleyen = [];
   function kaliteAyarla(ad) {
     otomatik = ad === 'oto';
     try { localStorage.setItem('ay.grafik', ad); } catch (e) { }
     uygula(otomatik ? tahminiKalite() : ad);
   }
-  function uygula(ad) {
+  function uygula(ad, d = 1) {
     if (!SEVIYE[ad]) return;
-    const eski = A; kalite = ad; A = SEVIYE[ad]; dinamik = 1;
+    const eski = A; kalite = ad; A = SEVIYE[ad]; dinamik = d;
     ren.toneMapping = A.post ? T.NoToneMapping : T.ACESFilmicToneMapping;
     if (gunesY) { golgeBoy(gunesY, A.golgeY); golgeBoy(gunesU, A.golgeU); }
     if (eski.post !== A.post) malzemeleriYenile();
@@ -679,7 +689,7 @@ void main() {
       b.tK.value = P.is1.texture; b.zYon.value.set(1 / P.is1.width, 0); gec(M.isinBul, P.is2);
       b.tK.value = P.is2.texture; b.zYon.value.set(0, 1 / P.is1.height); gec(M.isinBul, P.is1);
     }
-    const bu = M.birlestirU, bAd = (A.ao ? 'a' : '') + (isinVar ? 'i' : ''), bm = M.birlestir[bAd] ??= M.birlestirYap({ ...(A.ao && { AO_VAR: 1 }), ...(isinVar && { ISIN_VAR: 1 }) });
+    const bu = M.birlestirU, bAd = (A.ao ? 'a' : '') + (isinVar ? 'i' : ''), bm = birlestirSec(bAd);
     bu.zPV.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); bu.zPiksel.value.set(1 / w, 1 / h);
     bu.tRenk.value = a.texture; bu.tDerin.value = d; bu.tAO.value = P.ao1?.texture || null; bu.tIsin.value = P.is1?.texture || null;
     bu.zTersProj.value.copy(ters); bu.zKamDunya.value.copy(camera.matrixWorld); bu.zKamPoz.value.copy(camera.position); bu.zGunes.value.copy(gunesYon);
@@ -757,14 +767,20 @@ void main() {
     if (sabit || !A.post && !otomatik) return;
     const simdi = performance.now(); if (simdi - sonDegisim < 1200 || kareNo < 40) return;
     const ms = gpuMs && simdi - gpuAn < 1500 ? gpuMs : kareMs, hedefMs = 15.5;      // eski ölçüme güvenme
-    // işlemci yetişemiyorsa çözünürlük düşürmek işe yaramaz: bir alt kaliteye geçilir (daha az nesne)
-    if (otomatik && cpuMs > 19 && kareMs > 24 && SIRA.indexOf(kalite) > 0) { if (++yavasIs > 120) { yavasIs = yavas = 0; cpuMs = 0; sonDegisim = simdi; uygula(SIRA[SIRA.indexOf(kalite) - 1]); return; } } else yavasIs = Math.max(0, yavasIs - 1);
-    if (ms > hedefMs * 1.12 && kareMs > 18) { yavas++; hizli = 0; } else if (ms < hedefMs * 0.66) { hizli++; yavas = 0; } else { yavas = Math.max(0, yavas - 1); hizli = 0; }
+    // Oyun sürerken yalnız takılma yapmayan değişiklikler olur: çözünürlük ve yüksek → orta. "Düşük" bütün malzemeleri yeniden derletir, o yüzden ancak bir sonraki açılışa yazılır.
+    // Alındaki sayı uzaktan okunabilsin diye yüksek ayarda çözünürlük 0,8'in altına inmez.
+    const no = SIRA.indexOf(kalite), enAz = no > 1 ? 0.8 : 0.6;
+    const in_ = () => { sonDegisim = simdi; yavas = yavasIs = 0; if (!otomatik) return; dususAn = Date.now(); if (no > 1) { cpuMs = 0; uygula(SIRA[no - 1], 0.9); hatirla(kalite); } else if (no === 1) hatirla('dusuk'); };
+    if (cpuMs > 19 && kareMs > 24) { if (++yavasIs > 120) { in_(); return; } } else yavasIs = Math.max(0, yavasIs - 1);
+    if ((ms > hedefMs * 1.12 || kareMs > 36) && kareMs > 18) { yavas++; hizli = 0; } else if (ms < hedefMs * 0.66) { hizli++; yavas = 0; } else { yavas = Math.max(0, yavas - 1); hizli = 0; }
     if (yavas > 40) {
       yavas = 0; sonDegisim = simdi;
-      if (A.post && dinamik > 0.62) { dinamik = Math.max(0.6, +(dinamik - 0.1).toFixed(2)); }
-      else if (otomatik && SIRA.indexOf(kalite) > 0) uygula(SIRA[SIRA.indexOf(kalite) - 1]);
-    } else if (hizli > 240 && dinamik < 1) { hizli = 0; sonDegisim = simdi; dinamik = Math.min(1, +(dinamik + 0.1).toFixed(2)); }
+      if (A.post && dinamik > enAz + 0.02) { dinamik = Math.max(enAz, +(dinamik - 0.1).toFixed(2)); if (otomatik) hatirla(kalite); }
+      else if (ms > (no > 1 ? 23 : 28) || kareMs > 38) in_();
+    } else if (hizli > 240) {
+      hizli = 0; if (dinamik < 1) { sonDegisim = simdi; dinamik = Math.min(1, +(dinamik + 0.1).toFixed(2)); if (otomatik) hatirla(kalite); }
+      else if (otomatik && no < SIRA.indexOf(tahminiKalite()) && ms < 7 && Date.now() - dususAn > 2592e5) hatirla(SIRA[no + 1]);      // üç gündür rahat: sonraki açılışta bir üst ayar denenir
+    }
   }
 
   // Işıktan ve pozlamadan etkilenmeyen yüzey: alındaki sayı, isim etiketi. map / color MeshBasicMaterial gibi verilir
@@ -813,7 +829,7 @@ void main() {
   }
 
   return {
-    uzakHaric, golgeTopla,
+    uzakHaric, golgeTopla, provaSon,
     netMat, GLSL_LAMBA, get icKam() { return icKam; }, set icKam(x) { icKam = x; }, yansimaCek, kur, ciz, boyutla, gunesKur, gunesAyarla, golgeYenile, ortamGokten, ortamYakala, kaliteAyarla, uygula, ortakEkle, gecis, gec, tamCiz, hedef,
     ORTAK, KARE: kare, SEVIYE, SIRA, ORT,
     degisince(f) { dinleyen.push(f); }, onarinca(f) { onaranlar.push(f); },

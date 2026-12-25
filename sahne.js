@@ -52,7 +52,7 @@ const Sahne = (() => {
     const ren = Gorsel.ren; menuKamera(2); Gorsel.boyutla(false); Bina.gruplar.forEach(q => { q.g.visible = true; }); camera.updateMatrixWorld();
     Gorsel.golgeTopla(scene); await dene('Prova', provaKur);
     if (ren.compileAsync) { ren.setRenderTarget(Gorsel.hedefler.ana || null); try { await Promise.race([ren.compileAsync(scene, camera), new Promise(r => setTimeout(r, 12000))]); } catch (e) { } ren.setRenderTarget(null); }
-    Gorsel.golgeYenile(); hazir = true; try { for (let i = 0; i < 3; i++) ciz(1 / 60, i / 60); } finally { hazir = false; } await dene('Prova sonu', provaBitir); cekimNo = -1; menuKamera(0);
+    await dene('Son boyama', Gorsel.provaSon); Gorsel.golgeYenile(); hazir = true; try { for (let i = 0; i < 3; i++) ciz(1 / 60, i / 60); } finally { hazir = false; } await dene('Prova sonu', provaBitir); cekimNo = -1; menuKamera(0);
   }
   // Prova: oyunda görünecek her şeyden bir tane, yükleme perdesinin arkasında bir kez çizilir. Yoksa maçın ilk karesinde ekran kartı programları derlenirken oyun donuyordu.
   // Sonra sahneden kaldırılır ama silinmez: silinseydi programlar da silinir, yeniden derlenirdi.
@@ -64,7 +64,7 @@ const Sahne = (() => {
       for (let q = 0; q < 6; q++) karakterGuncelle(K, { x: y[0], y: y[1], z: y[2], yaw: yaw + PI, pitch: 0, hiz: 0, yerde: true, donmus: i === 0, durbun: i === 1 }, 0.1);
     });
     const e = etiketYap('Prova', '#ffffff'); e.position.set(...yer(3.5, 0)); e.position.y = 2; prova.push({ g: e });
-    kutuKur([0]); kutular.forEach(k => { k.position.set(...yer(3, 1)); k.userData.hale.position.set(...yer(3, 1)); }); bayraklariKur(true); bayrakM.forEach((b, i) => b.position.set(...yer(4.5, i ? 1 : -1)));
+    kutuKur([0]); kutular.forEach(k => { [k.x, k.y, k.z] = yer(3, 1); }); kutuYaz(0); bayraklariKur(true); bayrakM.forEach((b, i) => b.position.set(...yer(4.5, i ? 1 : -1)));
     if (efektHazir) { Efekt.tuzakYap(-1, ...yer(3, 0), true); Efekt.atilanYap(-2, 'flas'); Efekt.atilanKonum(-2, yer(3, 0.4)[0], 1, yer(3, 0.4)[2], 0); }
     if (eller) { eller.gizle(false); Object.assign(elD, { esya: 'sis', yaziyor: true, yazi: '12' }); }
   }
@@ -95,7 +95,7 @@ const Sahne = (() => {
     const [g, l] = Bina.ornekle(p.x, p.y, p.z), hedef = icte ? SAAT[saat].ic * Math.min(1.5, Math.max(0.80, 1.02 / (0.35 + 0.50 * l + 0.55 * g))) : 1;
     goz += (hedef - goz) * (gozIlk ? 1 : 1 - Math.exp(-dt * (hedef > goz ? 1.5 : 2.6))); gozIlk = false; Gorsel.ekPoz = goz;
     if (typeof Esya !== 'undefined') Esya.guncelle?.(dt, zaman, p); if (typeof Bahce !== 'undefined') Bahce.guncelle?.(dt, zaman, p);
-    kutular.forEach(k => { if (k.visible) { k.rotation.y += dt * 1.3; k.position.y = k.userData.y0 + Math.sin(zaman * 2 + k.position.x) * 0.06; } });
+    kutuYaz(dt);
     if (bayrakGrup?.visible) for (const b of dalgali) dalgalan(b);
     if (EF()) Efekt.guncelle(dt, camera, t); KE()?.guncelle(dt, t);
     if (eller) eller.guncelle(dt, elD);
@@ -137,11 +137,19 @@ const Sahne = (() => {
   const GUN = ['ikindi', 'sabah', 'ogle', 'aksam'];      // her maçta günün başka saati (hangisi olduğunu oda sahibi söyler: herkeste aynı)
   function gunAyarla(n) { if (hazir && n >= 0 && !/[?&]saat=/.test(location.search)) saatAyarla(GUN[n % 4]); else gunBekler = n; }
   let gunBekler = null;
-  function kutuKur(liste) {
-    kutular.forEach(k => { scene.remove(k); scene.remove(k.userData.hale); }); kutular.clear(); KUTU ??= kutuModeli();
-    liste.forEach(id => { const [x, y, z] = O.ESYA_YERLERI[id], m = new T.Mesh(KUTU.geo, KUTU.mat), h = new T.Mesh(KUTU.daire, KUTU.hale); m.position.set(x, y + 0.6, z); m.userData.y0 = y + 0.6; m.castShadow = m.receiveShadow = true; h.position.set(x, y + 0.035, z); m.userData.hale = h; scene.add(m, h); kutular.set(id, m); });
+  // Bütün kutular tek çizim komutuyla, altlarındaki ışık da ikinci bir komutla çizilir
+  const kutuYer = new T.Object3D(); let kutuA = null, haleA = null;
+  function kutuYaz(dt) {
+    if (!kutuA) return; let n = 0;
+    kutular.forEach(k => { if (!k.gorunur) return; k.don += dt * 1.3; kutuYer.position.set(k.x, k.y + Math.sin(zaman * 2 + k.x) * 0.06, k.z); kutuYer.rotation.y = k.don; kutuYer.updateMatrix(); kutuA.setMatrixAt(n, kutuYer.matrix); kutuYer.position.y = k.y - 0.565; kutuYer.rotation.y = 0; kutuYer.updateMatrix(); haleA.setMatrixAt(n++, kutuYer.matrix); });
+    kutuA.count = haleA.count = n; kutuA.visible = haleA.visible = n > 0; kutuA.instanceMatrix.needsUpdate = haleA.instanceMatrix.needsUpdate = true;
   }
-  function kutuGoster(id, v) { const k = kutular.get(id); if (k) { k.visible = v; k.userData.hale.visible = v; } }
+  function kutuKur(liste) {
+    if (!kutuA) { KUTU ??= kutuModeli(); const n = O.ESYA_YERLERI.length; kutuA = new T.InstancedMesh(KUTU.geo, KUTU.mat, n); haleA = new T.InstancedMesh(KUTU.daire, KUTU.hale, n); kutuA.castShadow = kutuA.receiveShadow = true; kutuA.name = haleA.name = 'kutu'; for (const q of [kutuA, haleA]) { q.frustumCulled = false; scene.add(q); } }
+    kutular.clear();
+    liste.forEach(id => { const [x, y, z] = O.ESYA_YERLERI[id]; kutular.set(id, { x, y: y + 0.6, z, don: id * 0.7, gorunur: true }); }); kutuYaz(0);
+  }
+  function kutuGoster(id, v) { const k = kutular.get(id); if (k) k.gorunur = v; }
 
   // ================= Atılanlar, etkiler, tuzaklar (Efekt modülüne devreder) =================
   const ef = ad => (...a) => { const E = EF(); return E && E[ad] ? E[ad](...a) : KE()?.[ad]?.(...a); };
