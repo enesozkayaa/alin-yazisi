@@ -905,7 +905,8 @@ const Oyun = (() => {
         // isim etiketi: takım arkadaşı her zaman, diğerleri yakındaysa
         const d = Math.hypot(s.x - kp.x, s.z - kp.z);
         c.et.visible = !kendim && (arkadasMi(no) || d < 11 || !G.ben);
-        c.et.position.set(s.x, s.y + (s.egik ? 1.55 : 2.15), s.z);
+        const ek = durbunAktif() ? 0.36 : 1; c.et.scale.set(1.2 * ek, 0.3 * ek, 1);      // dürbünde isim, yüzün önüne geçecek kadar büyümesin
+        c.et.position.set(s.x, s.y + (s.egik ? 1.55 : 2.15) - (1 - ek) * 0.13, s.z);
         // sırttaki bayrak
         const tasidigi = G.bayrakDurum ? G.bayrakDurum.findIndex(b => b[4] === no) : -1;
         if (c.bayrak !== tasidigi) { c.bayrak = tasidigi; Sahne.sirtBayrakAyarla(c.K, tasidigi >= 0 ? tasidigi : null); }
