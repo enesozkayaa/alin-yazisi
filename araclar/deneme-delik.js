@@ -1,0 +1,16 @@
+// Duvar deliği denetimi: katı bir duvar iki yüzünden de görünüyor mu? Bir yüzü çizilmemiş duvarın ardı görünür: haksız avantaj (oyunun parçası değil).
+//   const D = delik([grup, grup…]); D.bak([x, y, z], [dx, dy, dz], en az, en çok) → görünen ilk yüzeye uzaklık ya da null
+//   D.duvarlar([{ ad, p: [x, y, z], n: [nx, nz] }…], { ara: 0.9, pay: 0.7 }) → arkası görünen noktalar
+var delik = (kokler, { HUC = 1 } = {}) => {
+  const X = [], S = [], v = new THREE.Vector3(); kokler.forEach(kok => { kok.updateMatrixWorld(true); kok.traverse(m => {
+    if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !m.geometry.attributes.position) return; const mt = Array.isArray(m.material) ? m.material[0] : m.material; if (!mt || mt.transparent || mt.colorWrite === false) return;
+    const p = m.geometry.attributes.position, I = m.geometry.index ? m.geometry.index.array : null, n = I ? I.length : p.count, ters = m.matrixWorld.determinant() < 0 ? -1 : 1, yon = mt.side === THREE.DoubleSide ? 0 : (mt.side === THREE.BackSide ? -1 : 1) * ters;
+    for (let i = 0; i + 2 < n; i += 3) { for (let j = 0; j < 3; j++) { v.fromBufferAttribute(p, I ? I[i + j] : i + j).applyMatrix4(m.matrixWorld); X.push(v.x, v.y, v.z); } S.push(yon); } }); });
+  const nt = S.length, D = new Map(), h = q => Math.floor(q / HUC), an = (a, b) => (a + 5000) * 10007 + b + 5000; for (let t = 0; t < nt; t++) { const k = t * 9, xa = Math.min(X[k], X[k + 3], X[k + 6]), xb = Math.max(X[k], X[k + 3], X[k + 6]), za = Math.min(X[k + 2], X[k + 5], X[k + 8]), zb = Math.max(X[k + 2], X[k + 5], X[k + 8]); if (xb - xa > 300 || zb - za > 300) continue; for (let a = h(xa); a <= h(xb); a++) for (let b = h(za); b <= h(zb); b++) { const q = an(a, b); let L = D.get(q); if (!L) D.set(q, L = []); L.push(t); } }
+  // ışın–üçgen (yalnız ekranda çizilen yüz)
+  const degme = (t, o, d) => { const k = t * 9, ax = X[k], ay = X[k + 1], az = X[k + 2], ux = X[k + 3] - ax, uy = X[k + 4] - ay, uz = X[k + 5] - az, wx = X[k + 6] - ax, wy = X[k + 7] - ay, wz = X[k + 8] - az, px = d[1] * wz - d[2] * wy, py = d[2] * wx - d[0] * wz, pz = d[0] * wy - d[1] * wx, det = ux * px + uy * py + uz * pz; if (Math.abs(det) < 1e-9) return null; if (S[t] && det * S[t] < 0) return null; const e = 1 / det, tx = o[0] - ax, ty = o[1] - ay, tz = o[2] - az, u = (tx * px + ty * py + tz * pz) * e; if (u < -1e-5 || u > 1.00001) return null; const qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, w = (d[0] * qx + d[1] * qy + d[2] * qz) * e; if (w < -1e-5 || u + w > 1.00001) return null; const L = (wx * qx + wy * qy + wz * qz) * e; return L > 0 ? L : null; };
+  const bak = (o, d, az = 0, cok = 3) => { let en = null; const g = new Set(), n = Math.ceil(cok / (HUC * 0.08)); for (let i = 0; i <= n; i++) { const s = cok * i / n, q = an(h(o[0] + d[0] * s), h(o[2] + d[2] * s)); if (g.has(q)) continue; g.add(q); for (const t of D.get(q) || []) { const L = degme(t, o, d); if (L !== null && L >= az && L <= cok && (en === null || L < en)) en = L; } } return en; };
+  const duvarlar = (N, { ara = 0.9, on = 0.45, pay = 0.55 } = {}) => N.filter(q => bak([q.p[0] + q.n[0] * ara, q.p[1], q.p[2] + q.n[1] * ara], [-q.n[0], 0, -q.n[1]], ara - on, ara + pay) === null);
+  return { ucgen: nt, bak, duvarlar };
+};
+'delik hazır'
