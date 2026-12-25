@@ -3,7 +3,7 @@
 // Oyunu güncelleyip yüklerken ONBELLEK numarasını 1 artır (oyun.js SURUM ile aynı).
 // =============================================================
 
-const ONBELLEK = 'alin-yazisi-v3';
+const ONBELLEK = 'alin-yazisi-v4';
 const DOSYALAR = [
   './', 'index.html', 'style.css', 'okul.js', 'akis.js', 'motor.js', 'gorsel.js', 'doku.js', 'gok.js', 'sekil.js', 'bina.js', 'esya.js', 'bahce.js', 'insan-veri.js', 'model.js', 'hareket.js', 'karakter.js', 'karakter-eski.js', 'efekt.js', 'eller-veri.js', 'eller.js', 'sahne.js', 'ag.js', 'ses.js', 'oyun.js',
   'manifest.webmanifest', 'ikonlar/ikon-192.png', 'ikonlar/ikon-512.png',
