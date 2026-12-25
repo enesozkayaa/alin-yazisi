@@ -17,6 +17,9 @@
 </head>
 <body>
   <canvas id="sahne"></canvas>
+<!-- okul arkada hazırlanırken görünen perde (menü bu sırada kullanılabilir) -->
+<style>#giris,#lobi{background:radial-gradient(circle at 50% 45%,#0c1a1426 0,#0a16119e 100%)}#yukleme{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 20%,#3d5a50 0,#22352f 55%,#141f1b 100%);transition:opacity .8s;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:3vh;color:#e9efe6;font:600 14px Nunito,system-ui,sans-serif}#yukleme.bitti{opacity:0}#yukleme b{display:block;width:min(320px,70vw);height:6px;margin-top:8px;border-radius:4px;background:#ffffff26;overflow:hidden}#yukleme i{display:block;height:100%;width:0;background:#f0c94a;transition:width .3s}</style>
+<div id="yukleme"><span>Okul hazırlanıyor…</span><b><i></i></b></div>
 
   <!-- Giriş -->
   <section id="giris" class="ekran">
@@ -35,6 +38,10 @@
         <button id="katilBtn">Katıl</button>
       </div>
       <p id="girisDurum" class="durum"></p>
+      <div class="altSatir">
+        <label>🎨 Görüntü <select id="grafik"><option value="oto">Otomatik</option><option value="dusuk">Düşük</option><option value="orta">Orta</option><option value="yuksek">Yüksek</option><option value="ultra">Ultra</option></select></label>
+        <a href="eski/">🕰️ Eski görünümle oyna</a>
+      </div>
       <details class="nasil">
         <summary>📖 Nasıl oynanır?</summary>
         <ul>
@@ -188,10 +195,35 @@
     </div>
   </section>
 
+  <script>
+    // Zayıf internette bir dosya inmezse oyun yarım açılmasın: sayfa kendini en çok 3 kez yeniler
+    addEventListener('error', e => {
+      const s = e.target; if (!s || s.tagName !== 'SCRIPT' || !s.src || window.yenileniyor) return;
+      let n = 3; try { n = +sessionStorage.getItem('ay.tekrar') || 0; sessionStorage.setItem('ay.tekrar', n + 1); } catch (_) { n = 3; }
+      if (n >= 3) { const d = document.getElementById('girisDurum'); if (d) d.textContent = '📶 İnternet zayıf: bazı dosyalar inmedi. Sayfayı yenile.'; return; }
+      window.yenileniyor = true; setTimeout(() => location.reload(), 500 + n * 1500);
+    }, true);
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="okul.js"></script>
+  <script src="akis.js"></script>
   <script src="motor.js"></script>
+  <script src="gorsel.js"></script>
+  <script src="doku.js"></script>
+  <script src="gok.js"></script>
+  <script src="sekil.js"></script>
+  <script src="bina.js"></script>
+  <script src="esya.js"></script>
+  <script src="bahce.js"></script>
+  <script src="insan-veri.js"></script>
+  <script src="model.js"></script>
+  <script src="hareket.js"></script>
+  <script src="karakter.js"></script>
+  <script src="karakter-eski.js"></script>
+  <script src="efekt.js"></script>
+  <script src="eller-veri.js"></script>
+  <script src="eller.js"></script>
   <script src="sahne.js"></script>
   <script src="ag.js"></script>
   <script src="ses.js"></script>
@@ -217,6 +249,7 @@
         if (!odak && visualViewport.scale > 1.01) sifirla();
       });
     })();
+    addEventListener('load', () => { if (typeof Oyun !== 'undefined' && !window.yenileniyor) try { sessionStorage.removeItem('ay.tekrar'); } catch (_) { } });
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
   </script>
 </body>

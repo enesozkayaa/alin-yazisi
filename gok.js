@@ -9,9 +9,9 @@ const Gok = (() => {
   // yon: güneşin yönü (derece: azimut, yükseklik) · siddet: güneş ışığı · poz: fotoğraf pozlaması
   const SAATLER = {
     // Okulun bahçesi güneyde (+z): güneş hep güneyden vurur, güney sınıflarına pencerelerden huzme girer. az: 0 = güney, 90 = doğu, 270 = batı
-    sabah:   { ad: 'Sabah',      az: 40,  el: 27, siddet: 9.6,  renk: [1.0, 0.85, 0.66], poz: 0.62, bulanik: 1.2, bulut: 0.38, tohum: 5.3,  sis: 0.0012, isin: 0.0030, sisR: [0.55, 0.58, 0.64], sisG: [1.6, 1.22, 0.86], gokGuc: 1.0 },
-    ogle:    { ad: 'Öğle',       az: 14,  el: 55, siddet: 11.2, renk: [1.0, 0.95, 0.87], poz: 0.55, bulanik: 1.0, bulut: 0.40, tohum: 3.1,  sis: 0.0008, isin: 0.0014, sisR: [0.52, 0.60, 0.70], sisG: [1.3, 1.15, 0.95], gokGuc: 1.0 },
-    ikindi:  { ad: 'İkindi',     az: 318, el: 32, siddet: 10.2, renk: [1.0, 0.84, 0.63], poz: 0.61, bulanik: 1.1, bulut: 0.42, tohum: 11.7, sis: 0.0012, isin: 0.0032, sisR: [0.56, 0.56, 0.58], sisG: [1.7, 1.28, 0.86], gokGuc: 1.0 },
+    sabah:   { ad: 'Sabah',      az: 40,  el: 27, siddet: 9.6,  renk: [1.0, 0.85, 0.66], poz: 0.62, bulanik: 1.2, bulut: 0.38, tohum: 5.3,  sis: 0.0012, isin: 0.0030, sisR: [0.55, 0.58, 0.64], sisG: [1.6, 1.22, 0.86], gokGuc: 1.3 },
+    ogle:    { ad: 'Öğle',       az: 14,  el: 55, siddet: 11.2, renk: [1.0, 0.95, 0.87], poz: 0.55, bulanik: 1.0, bulut: 0.40, tohum: 3.1,  sis: 0.0008, isin: 0.0014, sisR: [0.52, 0.60, 0.70], sisG: [1.3, 1.15, 0.95], gokGuc: 1.25 },
+    ikindi:  { ad: 'İkindi',     az: 318, el: 32, siddet: 10.2, renk: [1.0, 0.84, 0.63], poz: 0.61, bulanik: 1.1, bulut: 0.42, tohum: 11.7, sis: 0.0012, isin: 0.0032, sisR: [0.56, 0.56, 0.58], sisG: [1.7, 1.28, 0.86], gokGuc: 1.35 },
     aksam:   { ad: 'Gün batımı', az: 306, el: 13, siddet: 8.4,  renk: [1.0, 0.58, 0.27], poz: 0.78, bulanik: 1.8, bulut: 0.50, tohum: 23.4, sis: 0.0016, isin: 0.0058, sisR: [0.50, 0.41, 0.41], sisG: [2.6, 1.22, 0.48], gokGuc: 0.95 },
     firtina: { ad: 'Tozlu rüzgâr', az: 330, el: 44, siddet: 5.6, renk: [1.0, 0.80, 0.56], poz: 0.72, bulanik: 3.2, bulut: 0.30, tohum: 41.9, sis: 0.0095, isin: 0.0060, sisR: [0.62, 0.48, 0.34], sisG: [1.35, 0.95, 0.60], gokGuc: 0.85, toz: true },
     gece:    { ad: 'Gece',       az: 320, el: 42, siddet: 0.66, renk: [0.60, 0.75, 1.0], poz: 1.50, bulanik: 1.0, bulut: 0.36, tohum: 7.7,  sis: 0.0014, isin: 0.0012, sisR: [0.010, 0.015, 0.030], sisG: [0.04, 0.055, 0.09], gokGuc: 1.0, gece: true },
@@ -117,7 +117,7 @@ void main() {
 		if ( zGece < 0.5 ) c += cg.a * zDisk * ( smoothstep( 0.99994, 0.99997, m ) * 30.0 + pow( max( m, 0.0 ), 1800.0 ) * 1.6 + pow( max( m, 0.0 ), 180.0 ) * 0.16 );
 		else { float a = smoothstep( 0.99966, 0.99971, m ); if ( a > 0.0 ) { vec3 u = normalize( cross( vec3( 0.0, 1.0, 0.0 ), zGunes ) ), w = cross( zGunes, u ); vec2 p = vec2( dot( d, u ), dot( d, w ) ) * 41.0; float k = 0.72 + 0.28 * sin( p.x * 5.0 + sin( p.y * 7.0 ) * 1.4 ) * sin( p.y * 6.0 + 1.0 + sin( p.x * 4.0 ) ); c = mix( c, vec3( 1.0, 0.97, 0.90 ) * 0.95 * k, a * cg.a ); } }
 	}
-	gl_FragColor = vec4( c * zGuc, 1.0 );
+	c = max( mix( vec3( dot( c, vec3( 0.3, 0.6, 0.1 ) ) ), c, zGece > 0.5 ? 1.0 : 1.22 ), vec3( 0.0 ) ); gl_FragColor = vec4( c * zGuc, 1.0 );
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 }`;
@@ -161,7 +161,7 @@ void main() {
   function ayarla(ad, zeminRenk) {
     if (zeminRenk) zeminR = zeminRenk;
     const S = SAATLER[ad] || SAATLER.ogle, rt = pisir(SAATLER[ad] ? ad : 'ogle'); secili = ad;
-    const yon = yonBul(S);
+    const yon = yonBul(S); domMat.uniforms.zGuc.value = S.gece ? 1 : 1.28;      // görünen gök, ortam ışığından biraz daha açık
     [domMat, ortamDom.material].forEach(m => { const u = m.uniforms; u.tGok.value = rt.texture; u.zGunes.value.copy(yon); u.zGece.value = S.gece ? 1 : 0; u.zDisk.value.setRGB(...S.renk).multiplyScalar(S.gece ? 0.3 : 1); u.zZemin.value.set(...zeminR.map(x => x * (S.gece ? 0.022 : S.yagmur ? 0.55 : S.el < 25 ? 0.75 : 1))); });
     Gorsel.gunesAyarla({ yon, renk: new T.Color(...S.renk), siddet: S.siddet, poz: S.poz, sis: S.sis, sisRenk: new T.Color(...S.sisR), sisGunes: new T.Color(...S.sisG), isinRenk: new T.Color(...S.renk).multiplyScalar(S.siddet), isinGuc: S.isin });
     return Gorsel.ortamGokten(ortamSahne);

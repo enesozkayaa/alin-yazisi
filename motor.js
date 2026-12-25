@@ -28,7 +28,8 @@ const Motor = (() => {
   let M = null, cikisFn = null, sayac = null, isci = null;
   const yay = m => cikisFn && cikisFn.herkese(m);
   const aktifler = () => M.oyuncular.filter(o => !o.cikti);
-  const yv = v => Math.round(v * 100) / 100;
+  const yv = v => Math.round(v * 100) / 100, iv = v => Math.round(v * 200);      // iv: konum paketinde tam sayı (boy 5 mm, açı 0,3 derece); paket küçük kalır
+  let tikAn = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const takimli = () => M.ayar.mod === 'takim' || M.ayar.mod === 'bayrak';
   const rakipMi = (a, b) => a !== b && (!takimli() || M.oyuncular[a].takim !== M.oyuncular[b].takim);
@@ -41,14 +42,15 @@ const Motor = (() => {
       ayar: { mod: 'herkes', sure: 300, botZorluk: 'orta', esya: true, turSayi: 3, ...ayar },
       oyuncular: oyuncular.map((o, no) => ({ ...o, no, cikti: false, takim: o.takim ?? -1 })),
       t: -GERI_SAYIM, faz: 'oyun', tur: 0, idSay: 1,
-      puan: {}, eleme: {}, olum: {}, turGalibi: {}, takimPuan: [0, 0],
+      puan: {}, eleme: {}, olum: {}, turGalibi: {}, takimPuan: [0, 0], saat: {}, gun: Math.floor(Math.random() * 4),
     };
     M.oyuncular.forEach(o => { M.puan[o.no] = 0; M.eleme[o.no] = 0; M.olum[o.no] = 0; M.turGalibi[o.no] = 0; });
     yay({ tip: 'basla', oyuncular: M.oyuncular.map(o => ({ no: o.no, id: o.id, ad: o.ad, bot: !!o.bot, renk: o.renk, takim: o.takim })), ayar: M.ayar });
     turBaslat();
     if (!cikis.elle) {
-      let son = Date.now();
-      const adimla = () => { const s = Date.now(), dt = Math.min(0.5, (s - son) / 1000); son = s; if (dt <= 0) return; for (let k = Math.ceil(dt / 0.05), i = 0; i < k; i++) tik(dt / k); };
+      let son = performance.now();
+      // sayfa yavaşlayınca adımlar arka arkaya işlenir; tikAn: işlenen adımın gerçek zamanı (ms)
+      const adimla = () => { const s = performance.now(), dt = Math.min(0.5, (s - son) / 1000); son = s; if (dt <= 0) return; for (let k = Math.ceil(dt / 0.05), i = 0; i < k && M; i++) { tikAn = s - (k - 1 - i) * dt / k * 1000; tik(dt / k); } tikAn = null; };
       try {
         const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33);'], { type: 'text/javascript' }));
         isci = new Worker(url); URL.revokeObjectURL(url);
@@ -89,7 +91,7 @@ const Motor = (() => {
       M.yanlis[o.no] = 0; M.envanter[o.no] = [];
       if (o.bot) M.bot[o.no] = yeniBot(o.no);
     });
-    yay({ tip: 'tur', tur: M.tur, t: M.t, yerler, numara: { ...M.numara }, puan: puanlar(), kutular: M.kutular.map(k => k.id), bayraklar: M.bayraklar, sure: turSuresi() });
+    yay({ tip: 'tur', tur: M.tur, t: M.t, yerler, numara: { ...M.numara }, puan: puanlar(), kutular: M.kutular.map(k => k.id), bayraklar: M.bayraklar, sure: turSuresi(), gun: M.gun = (M.gun + 1) % 4 });      // gun: herkeste günün aynı saati
   }
   const turSuresi = () => (M.ayar.mod === 'sonkalan' ? 150 : M.ayar.sure);
   const puanlar = () => ({ p: { ...M.puan }, e: { ...M.eleme }, o: { ...M.olum }, g: { ...M.turGalibi }, tk: [...M.takimPuan] });
@@ -499,6 +501,7 @@ const Motor = (() => {
         const g = M.govde[no]; if (!g || M.olu[no] || !Array.isArray(m.d) || m.d.length < 9 || !m.d.slice(0, 9).every(Number.isFinite)) return;
         if (M.isin?.[no]) { if (Math.hypot(m.d[0] - M.isin[no][0], m.d[2] - M.isin[no][1]) > 4) return; delete M.isin[no]; }
         [g.x, g.y, g.z, g.yaw, g.pitch, g.anim, g.egim] = m.d; g.vx = m.d[7] || 0; g.vz = m.d[8] || 0;
+        { const simdi = performance.now(), t = Number.isFinite(m.t) ? m.t : simdi, S = M.saat[no] ||= Akis.saat(); Akis.geldi(S, t, simdi); g.ts = t + S.fark; }      // bu konumun, ev sahibinin saatiyle zamanı: ekranlarda düzgün aksın
         g.egik = !!(g.anim & 4); g.boy = g.egik ? O.EGIK_BOY : O.BOY;
         break;
       }
@@ -571,14 +574,14 @@ const Motor = (() => {
       return;
     }
     // durum yayını
-    if (M.t - M.sonDurum >= 1 / 15) {
+    if (M.t - M.sonDurum >= 0.055) {
       M.sonDurum = M.t;
-      const l = [];
+      const l = [], ps = tikAn ?? performance.now();
       aktifler().forEach(o => {
         const g = M.govde[o.no]; if (!g || M.olu[o.no]) return;
-        l.push([o.no, yv(g.x), yv(g.y), yv(g.z), yv(g.yaw), yv(g.pitch || 0), g.anim | 0, yv(g.egim || 0)]);
+        l.push([o.no, iv(g.x), iv(g.y), iv(g.z), iv(g.yaw), iv(g.pitch || 0), g.anim | 0, iv(g.egim || 0), o.bot || g.ts === undefined ? 0 : Math.max(0, Math.min(2000, Math.round(ps - g.ts)))]);      // sonuncu: konum kaç ms önceki
       });
-      const m = { tip: 'd', t: yv(M.t), l };
+      const m = { tip: 'd', t: yv(M.t), ps: Math.round(ps), l };
       if (M.bayraklar) m.b = M.bayraklar.map(b => [b.durum === 'ev' ? 0 : b.durum === 'yerde' ? 1 : 2, yv(b.x), yv(b.y), yv(b.z), b.tasiyan ?? -1]);
       yay(m);
     }

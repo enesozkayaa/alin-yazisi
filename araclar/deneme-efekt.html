@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Geliştirme sayfası: malzeme, model ve efektleri tek tek görmek için. Oyunun parçası değil, SES ÇIKARMAZ. -->
+<html lang="tr">
+<head>
+<meta charset="utf-8"><title>Alın Yazısı efekt/el denemesi</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#222;color:#fff;font:13px system-ui}canvas{position:fixed;inset:0;width:100%;height:100%}#bilgi{position:fixed;left:8px;top:8px;background:#000a;padding:4px 8px;border-radius:6px;white-space:pre;pointer-events:none}</style>
+</head>
+<body>
+<canvas id="sahne"></canvas><div id="bilgi"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+<script>
+// Kullanım: deneme.html?js=karakter.js,efekt.js&d=deneme-genel&saat=ikindi&grafik=yuksek&fov=40
+// Temel dosyalar (gorsel, doku, gok, sekil, okul) hep yüklenir. d: araclar/ içindeki deneme betiği.
+const Q = new URLSearchParams(location.search), HATA = []; addEventListener('error', e => HATA.push(e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno)); addEventListener('unhandledrejection', e => HATA.push('söz: ' + (e.reason?.stack || e.reason))); for (const k of ['error', 'warn']) { const o = console[k]; console[k] = (...a) => { HATA.push(k + ': ' + a.map(String).join(' ').slice(0, 1800)); o.apply(console, a); }; }
+// ses güvenliği: bu sayfada hiçbir ses hoparlöre gitmez
+{ const K = window.AudioContext || window.webkitAudioContext; if (K) { const eski = K.prototype.createGain; Object.defineProperty(K.prototype, 'destination', { get() { return this._sus ??= (() => { const g = eski.call(this); g.gain.value = 0; return g; })(); } }); } HTMLMediaElement.prototype.play = function () { return Promise.resolve(); }; }
+const dosya = ['gorsel.js', 'doku.js', 'gok.js', 'sekil.js', 'okul.js', ...(Q.get('js') || '').split(',').filter(Boolean)];
+(async () => {
+  for (const d of dosya) await new Promise((r, h) => { const s = document.createElement('script'); s.src = '../' + d + '?v=' + Date.now(); s.onload = r; s.onerror = () => { document.title = 'HATA ' + d; h(d); }; document.body.append(s); });
+  const s = document.createElement('script'); s.src = (Q.get('d') || 'deneme-genel') + '.js?v=' + Date.now(); document.body.append(s);
+})();
+// Resmi dosyaya yaz (ekran bölmesi kapalıyken de çalışır): await kaydet('ad') → scratchpad/ekran/ad.jpg. Önce pano(...) ya da don(1) çağır.
+async function kaydet(ad, el, w = 1500) {
+  const k = el || document.getElementById('pano') || document.getElementById('sahne'); if (k.id === 'sahne' && typeof don === 'function') don(1);
+  const o = Math.min(1, w / k.width), c = document.createElement('canvas'); c.width = Math.round(k.width * o); c.height = Math.round(k.height * o); c.getContext('2d').drawImage(k, 0, 0, c.width, c.height);
+  const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)); const y = await fetch('http://127.0.0.1:8872/' + ad + '.jpg', { method: 'POST', body: b }); return (await y.text()) + ' ' + c.width + 'x' + c.height + ' ' + Math.round(b.size / 1024) + ' KB';
+}
+// yardımcı: fareyle dönen kamera (yaw, pitch, uz: uzaklık, x y z: bakılan nokta)
+function yorungeKamera(cam, el, o = {}) {
+  const k = { yaw: 0.6, pitch: 0.25, uz: 4, x: 0, y: 1, z: 0, ...o };
+  let b = null;
+  el.addEventListener('pointerdown', e => { b = { x: e.clientX, y: e.clientY }; });
+  addEventListener('pointerup', () => { b = null; });
+  addEventListener('pointermove', e => { if (!b) return; k.yaw -= (e.clientX - b.x) * 0.006; k.pitch = Math.max(-1.4, Math.min(1.5, k.pitch + (e.clientY - b.y) * 0.006)); b.x = e.clientX; b.y = e.clientY; });
+  el.addEventListener('wheel', e => { k.uz *= e.deltaY > 0 ? 1.1 : 0.9; }, { passive: true });
+  k.uygula = () => { const c = Math.cos(k.pitch); cam.position.set(k.x + Math.sin(k.yaw) * c * k.uz, k.y + Math.sin(k.pitch) * k.uz, k.z + Math.cos(k.yaw) * c * k.uz); cam.lookAt(k.x, k.y, k.z); cam.updateMatrixWorld(); };
+  return k;
+}
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 const path = require('path');
 const kok = process.argv[5] || path.join(__dirname, '..');
 global.Okul = require(path.join(kok, 'okul.js'));
+try { global.Akis = require(path.join(kok, 'akis.js')); } catch (e) { }
 const Motor = require(path.join(kok, 'motor.js'));
 const mod = process.argv[2] || 'herkes', zor = process.argv[3] || 'orta', n = +(process.argv[4] || 6);
 const say = {};

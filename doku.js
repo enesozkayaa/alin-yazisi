@@ -79,15 +79,15 @@ void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) { float n = fbm( 
     badana: { olcek: 2.0, boy: 1, y: /* glsl */`
 vec4 y( vec2 u ) {
 	float ru = fbm( u, vec2( 128.0 ), 3, 1.0 ), dal = fbm( u, vec2( 5.0, 4.0 ), 4, 2.0 ), dok = fbm( u, vec2( 9.0 ), 6, 8.0 ); vec2 w = u + ( vec2( fbm( u, vec2( 12.0 ), 4, 5.0 ), fbm( u, vec2( 12.0 ), 4, 6.0 ) ) - 0.5 ) * 0.06; vec4 k = vor( w, vec2( 4.0 ), 4.0 );
-	float cat = smoothstep( 0.0065, 0.0, k.y - k.x ) * smoothstep( 0.60, 0.74, fbm( u, vec2( 3.0 ), 4, 7.0 ) );
-	return vec4( ru * 0.0010 + dal * 0.0028 + sirt( u + dal * 0.05, vec2( 7.0, 3.0 ), 3, 3.0 ) * 0.0006 - cat * 0.0014 - smoothstep( 0.68, 0.70, dok ) * 0.0011, dok, cat, ru ); }`, b: /* glsl */`
-void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) { float n = fbm( u, vec2( 3.0 ), 6, 11.0 ); c = vec3( 0.93 + 0.07 * n ) * ( 0.97 + 0.04 * h.w ); c *= 1.0 - 0.30 * h.z; p = 0.9; e = h.y; }`, ao: 2 },
+	float cat = smoothstep( 0.0050, 0.0, k.y - k.x ) * smoothstep( 0.72, 0.88, fbm( u, vec2( 3.0 ), 4, 7.0 ) );
+	return vec4( ru * 0.0010 + dal * 0.0028 + sirt( u + dal * 0.05, vec2( 7.0, 3.0 ), 3, 3.0 ) * 0.0006 - cat * 0.0008 - smoothstep( 0.68, 0.70, dok ) * 0.0011, dok, cat, ru ); }`, b: /* glsl */`
+void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) { float n = fbm( u, vec2( 3.0 ), 6, 11.0 ); c = vec3( 0.93 + 0.07 * n ) * ( 0.97 + 0.04 * h.w ); c *= 1.0 - 0.11 * h.z; p = 0.9; e = h.y; }`, ao: 2 },
     // ----- Dış cephe sıvası: ince taneli, yağmur izli -----
     dissiva: { olcek: 2.6, boy: 1, y: /* glsl */`
 vec4 y( vec2 u ) {
 	vec4 g = vor( u, vec2( 200.0 ), 1.0 ); float t = smoothstep( 0.5, 0.1, g.x ) * g.z, d = fbm( u, vec2( 4.0 ), 5, 2.0 ); vec2 w = u + ( vec2( fbm( u, vec2( 9.0 ), 4, 5.0 ), fbm( u, vec2( 9.0 ), 4, 6.0 ) ) - 0.5 ) * 0.07; vec4 k = vor( w, vec2( 4.0 ), 4.0 );
-	float cat = smoothstep( 0.007, 0.0, k.y - k.x ) * smoothstep( 0.60, 0.74, fbm( u, vec2( 3.0 ), 4, 7.0 ) ); return vec4( t * 0.0022 + d * 0.004 + fbm( u, vec2( 60.0 ), 4, 3.0 ) * 0.0015 - cat * 0.003, t, cat, d ); }`, b: /* glsl */`
-void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) { float n = fbm( u, vec2( 3.0 ), 6, 11.0 ), s = fbm( u, vec2( 24.0, 2.0 ), 5, 12.0 ); c = vec3( 0.86 + 0.15 * n ) * ( 0.93 + 0.08 * h.y ); c *= 1.0 - 0.15 * smoothstep( 0.55, 0.78, s ) - 0.35 * h.z; p = 0.93; e = h.z; }`, ao: 3 },
+	float cat = smoothstep( 0.007, 0.0, k.y - k.x ) * smoothstep( 0.66, 0.80, fbm( u, vec2( 3.0 ), 4, 7.0 ) ); return vec4( t * 0.0022 + d * 0.004 + fbm( u, vec2( 60.0 ), 4, 3.0 ) * 0.0015 - cat * 0.003, t, cat, d ); }`, b: /* glsl */`
+void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) { float n = fbm( u, vec2( 3.0 ), 6, 11.0 ), s = fbm( u, vec2( 24.0, 2.0 ), 5, 12.0 ); c = vec3( 0.86 + 0.15 * n ) * ( 0.93 + 0.08 * h.y ); c *= 1.0 - 0.09 * smoothstep( 0.55, 0.78, s ) - 0.35 * h.z; p = 0.93; e = h.z; }`, ao: 3 },
     // ----- Marsilya kiremidi: v yönünde yukarı -----
     kiremit: { olcek: 2.0, boy: 1, y: /* glsl */`
 vec4 y( vec2 u ) {
@@ -98,11 +98,11 @@ void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) { float n = fbm( 
     asfalt: { olcek: 4.0, boy: 1.5, y: /* glsl */`
 vec4 y( vec2 u ) {
 	vec4 a = vor( u, vec2( 250.0 ), 1.0 ), a2 = vor( u + 0.37, vec2( 140.0 ), 2.0 ); float t = smoothstep( 0.55, 0.15, a.x ) * a.z, t2 = step( 0.55, a2.z ) * smoothstep( 0.45, 0.18, a2.x );
-	vec2 w = u + ( vec2( fbm( u, vec2( 8.0 ), 5, 5.0 ), fbm( u, vec2( 8.0 ), 5, 6.0 ) ) - 0.5 ) * 0.10; vec4 k = vor( w, vec2( 3.0 ), 4.0 ); float cat = smoothstep( 0.010, 0.0, k.y - k.x ) * smoothstep( 0.52, 0.66, fbm( u, vec2( 3.0 ), 4, 7.0 ) );
+	vec2 w = u + ( vec2( fbm( u, vec2( 8.0 ), 5, 5.0 ), fbm( u, vec2( 8.0 ), 5, 6.0 ) ) - 0.5 ) * 0.10; vec4 k = vor( w, vec2( 3.0 ), 4.0 ); float cat = smoothstep( 0.0065, 0.0, k.y - k.x ) * smoothstep( 0.60, 0.74, fbm( u, vec2( 3.0 ), 4, 7.0 ) );
 	return vec4( max( t * 0.0030, t2 * 0.0042 ) + fbm( u, vec2( 6.0 ), 5, 3.0 ) * 0.012 - cat * 0.008, max( t * 0.7, t2 ), cat, fract( a2.z * 17.0 ) ); }`, b: /* glsl */`
 void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) {
 	float n = fbm( u, vec2( 4.0 ), 6, 9.0 ), l = fbm( u, vec2( 5.0 ), 6, 12.0 ), s = gk( u, vec2( 400.0 ), 13.0 ); c = mix( R( 84.0, 83.0, 83.0 ), R( 122.0, 119.0, 114.0 ), n ); c = mix( c, mix( R( 112.0, 108.0, 104.0 ), R( 172.0, 165.0, 154.0 ), h.w ), h.y * 0.50 );
-	c *= 0.90 + 0.18 * s; c *= 1.0 - 0.26 * smoothstep( 0.54, 0.76, l ) - 0.55 * h.z; p = 0.90 - 0.10 * smoothstep( 0.55, 0.75, l ); e = h.y; }`, ao: 4 },
+	c *= 0.90 + 0.18 * s; c *= 1.0 - 0.26 * smoothstep( 0.54, 0.76, l ) - 0.42 * h.z; p = 0.90 - 0.10 * smoothstep( 0.55, 0.75, l ); e = h.y; }`, ao: 4 },
     // ----- Kilit parke taşı: 20 × 10 cm, pahlı -----
     kilit: { olcek: 1.2, boy: 1, y: /* glsl */`
 vec4 y( vec2 u ) { vec2 q = u * vec2( 6.0, 12.0 ); float sr = floor( q.y ); q.x += mod( sr, 2.0 ) * 0.5; vec2 i = vec2( mod( floor( q.x ), 6.0 ), mod( sr, 12.0 ) ), f = fract( q ), d = min( f, 1.0 - f ) * vec2( 0.2, 0.1 ); float m = min( d.x, d.y ) + ( fbm( u, vec2( 40.0 ), 3, 1.0 ) - 0.5 ) * 0.003, t = smoothstep( 0.0015, 0.007, m );
@@ -110,9 +110,9 @@ vec4 y( vec2 u ) { vec2 q = u * vec2( 6.0, 12.0 ); float sr = floor( q.y ); q.x 
 void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) { float n = fbm( u, vec2( 4.0 ), 6, 9.0 ), s = gk( u, vec2( 260.0 ), 11.0 ); c = vec3( 0.62 + 0.24 * h.z ) * ( 0.80 + 0.34 * n ) * ( 0.88 + 0.22 * s ); c = mix( mix( R( 96.0, 88.0, 74.0 ), R( 92.0, 98.0, 62.0 ), smoothstep( 0.45, 0.65, n ) ), c, h.y ); p = 0.92; e = h.y; }`, ao: 5 },
     // ----- Çınar kabuğu: pul pul dökülen krem, zeytin ve boz lekeler -----
     cinar: { olcek: 1.1, boy: 0.5, y: /* glsl */`
-vec4 y( vec2 u ) { vec2 w = u + ( vec2( fbm( u, vec2( 5.0 ), 4, 1.0 ), fbm( u, vec2( 5.0 ), 4, 2.0 ) ) - 0.5 ) * 0.24; vec4 a = vor( w, vec2( 5.0, 4.0 ), 3.0 ), b2 = vor( w + 0.3, vec2( 10.0, 8.0 ), 4.0 ); float k = smoothstep( 0.0, 0.06, a.y - a.x );
-	return vec4( step( 0.5, a.z ) * 0.0045 * k + b2.z * 0.003 + fbm( u, vec2( 50.0 ), 4, 5.0 ) * 0.0015, a.z, b2.z, k ); }`, b: /* glsl */`
-void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) { float n = fbm( u, vec2( 14.0 ), 5, 5.0 ), s = h.y * 0.65 + h.z * 0.35; c = s < 0.36 ? R( 206.0, 198.0, 172.0 ) : s < 0.62 ? R( 158.0, 152.0, 120.0 ) : R( 122.0, 110.0, 92.0 ); c *= ( 0.78 + 0.40 * n ) * mix( 0.72, 1.0, h.w ); p = 0.85; e = 0.0; }`, ao: 5 },
+vec4 y( vec2 u ) { float a = fbm( u, vec2( 4.0, 3.0 ), 5, 1.0 ), k = fbm( u, vec2( 9.0, 6.0 ), 5, 2.0 ), n = fbm( u, vec2( 60.0, 40.0 ), 4, 5.0 ); float p1 = smoothstep( 0.485, 0.535, a + ( k - 0.5 ) * 0.55 ), p2 = smoothstep( 0.555, 0.60, k + ( a - 0.5 ) * 0.35 );
+	return vec4( p1 * 0.0020 + p2 * 0.0015 + n * 0.0014, p1, p2, n ); }`, b: /* glsl */`
+void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) { float n = fbm( u, vec2( 14.0 ), 5, 5.0 ); c = mix( R( 194.0, 187.0, 163.0 ), R( 156.0, 151.0, 126.0 ), h.y ); c = mix( c, R( 124.0, 115.0, 97.0 ), h.z * 0.75 ); c *= ( 0.80 + 0.36 * n ) * ( 0.90 + 0.20 * h.w ); p = 0.86; e = 0.0; }`, ao: 2.5 },
     // ================= Kardeş oyundan gelen tarifler =================
     // ----- Sahte Haydut: eski boyalı tahta (boya yer yer kalkmış; ek = boya maskesi, 0 = çıplak tahta). Damar v yönünde -----
     boyali: { olcek: 1.3, boy: 1, y: /* glsl */`
@@ -181,19 +181,15 @@ void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) {
 	c *= 0.90 + 0.20 * gk( u, vec2( 330.0 ), 14.0 ); c *= 1.0 - 0.5 * h.y - 0.45 * h.z; p = 0.90 - 0.08 * n; e = h.z; }`, ao: 6 },
 
     // ----- Çayır: öbek öbek ot, kuru yerler, minik çiçekler (10+ metreden görülür) -----
-    cimen: { olcek: 7.0, boy: 1.5, y: /* glsl */`
+    cimen: { olcek: 3.6, boy: 1, y: /* glsl */`
 vec4 y( vec2 u ) {
-	vec2 w = u + ( vec2( fbm( u, vec2( 8.0 ), 4, 1.0 ), fbm( u, vec2( 8.0 ), 4, 2.0 ) ) - 0.5 ) * 0.06;
-	vec4 o = vor( w, vec2( 34.0 ), 1.0 ), o2 = vor( w + 0.41, vec2( 71.0 ), 2.0 ); float ob = smoothstep( 0.75, 0.05, o.x ) * ( 0.4 + 0.6 * o.z );
-	float t = fbm( u, vec2( 190.0, 230.0 ), 3, 3.0 ), h = ob * 0.13 + smoothstep( 0.7, 0.1, o2.x ) * 0.05 + t * 0.07 + fbm( u, vec2( 5.0 ), 4, 4.0 ) * 0.10;
-	vec4 c = vor( u, vec2( 88.0 ), 5.0 ); float cic = step( 0.955, c.z ) * smoothstep( 0.20, 0.08, c.x ) * smoothstep( 0.52, 0.66, gk( u, vec2( 5.0 ), 6.0 ) );
-	return vec4( h, ob, cic, o.z ); }`, b: /* glsl */`
+	vec2 w = u + ( vec2( fbm( u, vec2( 13.0 ), 3, 1.0 ), fbm( u, vec2( 13.0 ), 3, 2.0 ) ) - 0.5 ) * 0.022; vec2 p = vec2( w.x + w.y, w.y - w.x );
+	float a = gk( w, vec2( 330.0, 84.0 ), 3.0 ), b = gk( p, vec2( 236.0, 60.0 ), 4.0 ), c = gk( p.yx, vec2( 228.0, 64.0 ), 5.0 ), d = gk( w.yx, vec2( 310.0, 90.0 ), 6.0 ), s = max( max( a, b ), max( c, d ) ), t = smoothstep( 0.45, 0.95, s );
+	float to = fbm( u, vec2( 26.0 ), 4, 7.0 ), yama = fbm( u, vec2( 5.0 ), 5, 8.0 );
+	return vec4( t * 0.020 + to * 0.030, t, yama, to ); }`, b: /* glsl */`
 void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) {
-	float n = fbm( u, vec2( 4.0 ), 6, 11.0 ), k = fbm( u, vec2( 7.0 ), 5, 12.0 ), g = fbm( u, vec2( 210.0 ), 3, 13.0 );
-	c = mix( R( 62.0, 82.0, 34.0 ), R( 122.0, 138.0, 62.0 ), sat( n * 0.8 + ( h.w - 0.5 ) * 0.5 + 0.1 ) );
-	c = mix( c, R( 158.0, 146.0, 84.0 ), smoothstep( 0.54, 0.74, k ) * 0.55 ); c = mix( c, R( 38.0, 54.0, 22.0 ), smoothstep( 0.5, 0.2, h.y ) * 0.45 );
-	c *= 0.62 + 0.76 * g; float r = h12( floor( u * 88.0 ) + 5.0 ); c = mix( c, r < 0.4 ? R( 236.0, 226.0, 210.0 ) : r < 0.75 ? R( 226.0, 184.0, 40.0 ) : R( 182.0, 44.0, 36.0 ), h.z );
-	p = 0.94; e = h.y; }`, ao: 2.2 },
+	float n = fbm( u, vec2( 7.0 ), 5, 11.0 ), g = gk( u, vec2( 420.0 ), 13.0 );
+	c = mix( R( 66.0, 88.0, 34.0 ), R( 108.0, 130.0, 58.0 ), sat( h.y * 0.55 + ( h.w - 0.5 ) * 0.9 + 0.20 ) ); c = mix( c, R( 146.0, 138.0, 80.0 ), smoothstep( 0.52, 0.76, n ) * 0.40 * ( 0.4 + 0.6 * h.y ) ); c = mix( c, R( 104.0, 84.0, 58.0 ), smoothstep( 0.66, 0.78, h.z ) * 0.55 ); c *= 0.80 + 0.40 * g; p = 0.93; e = h.y; }`, ao: 1.2 },
 
     // ----- Toprak: çakıllı, kuru -----
     toprak: { olcek: 5.0, boy: 1.5, y: /* glsl */`
@@ -245,6 +241,15 @@ vec4 y( vec2 u ) { vec2 w = u + ( vec2( fbm( u, vec2( 4.0 ), 5, 1.0 ), fbm( u, v
 void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) { float n = fbm( u, vec2( 9.0 ), 6, 11.0 ); c = mix( R( 66.0, 46.0, 28.0 ), R( 124.0, 92.0, 60.0 ), n ); c = mix( c, R( 52.0, 38.0, 25.0 ), h.y ); p = mix( 0.48, 0.05, h.y ); e = h.y; }`, ao: 3 },
 
     // ----- Ahşap: damar v (y) yönünde -----
+    // Mobilya kaplaması / kayın: ince damar, gözenek; rengi köşeden gelir (ortalaması ~0.88 açık)
+    kaplama: { olcek: 1.1, boy: 1, y: /* glsl */`
+vec4 y( vec2 u ) {
+	float s = ( fbm( u, vec2( 2.0, 1.0 ), 4, 2.0 ) - 0.5 ) * 0.30, hal = 0.5 + 0.5 * sin( ( u.x + s ) * 2.0 * PI * 11.0 + fbm( u, vec2( 6.0, 2.0 ), 3, 5.0 ) * 5.0 );
+	float lif = fbm( vec2( u.x + s * 0.25, u.y ), vec2( 130.0, 3.0 ), 4, 3.0 ), goz = smoothstep( 0.66, 0.86, gk( vec2( u.x + s * 0.25, u.y ), vec2( 330.0, 22.0 ), 4.0 ) );
+	return vec4( lif * 0.0005 - goz * 0.0003, hal, goz, lif ); }`, b: /* glsl */`
+void b( vec2 u, vec4 h, out vec3 c, out float p, out float e ) {
+	float n = fbm( u, vec2( 3.0, 1.0 ), 5, 9.0 ), t = sat( 0.50 + ( h.y - 0.5 ) * 0.34 + ( h.w - 0.5 ) * 1.30 + ( n - 0.5 ) * 0.5 );
+	c = mix( vec3( 0.80, 0.72, 0.62 ), vec3( 1.0, 0.99, 0.97 ), t ) * ( 1.0 - 0.16 * h.z ); p = 0.46 + 0.22 * ( 1.0 - t ) + 0.12 * h.z; e = t; }`, ao: 0.6 },
     ahsap: { olcek: 1.0, boy: 1, y: /* glsl */`
 vec4 y( vec2 u ) {
 	vec4 bk = vor( u, vec2( 3.0, 2.0 ), 1.0 ); float bud = exp( - bk.x * bk.x * 26.0 ) * step( 0.72, bk.z );

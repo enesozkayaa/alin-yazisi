@@ -258,6 +258,18 @@ const Okul = (() => {
     }
     return en;
   }
+  // ---------- Merdivenin görüntüsü (kurallar bunları kullanmaz) ----------
+  const BASAMAK = [0.3, 0.5];      // bir basamağın yüksekliği ve derinliği
+  const merdivende = (x, z) => Math.abs(x) > BOSLUK && Math.abs(x) < 23.9 && z < -1.7 && z > -10;
+  // kaçıncı basamak (0: ilk basamağın ön kenarı, 12: sahanlık); merdivende değilse -1
+  function basamakNo(x, z, y) { if (!merdivende(x, z)) return -1; const u = (-2.6 - z) / BASAMAK[1]; return u >= 0 && Math.abs((u + 0.5) * BASAMAK[0] - y) < 1.4 ? u : -1; }
+  // ayağın basacağı yükseklik (y: kişinin bulunduğu yükseklik)
+  function basamakY(x, z, y) {
+    if (merdivende(x, z)) { const u = (-2.6 - z) / BASAMAK[1], h = u < 0 ? 0.02 : Math.min(12, Math.floor(u) + 1) * BASAMAK[0]; if (Math.abs(h - y) < 1.4) return h; }
+    const h = zeminY(x, z, y + 0.2); return Math.abs(h - y) > 0.25 ? y : h;
+  }
+  // merdivende basamak basamak zıplamayan, yokuş gibi akan yükseklik
+  function duzY(x, z, y) { if (!merdivende(x, z)) return y; const r = Math.max(0.02, Math.min(KAT, ((-2.6 - z) / BASAMAK[1] + 0.5) * BASAMAK[0])); return Math.abs(r - y) < 0.75 ? r : y; }
   // Işın: a'dan b'ye ilk çarpma oranı (0..1). gorus: cam/çit gibi saydamları geç
   function isinKes(ax, ay, az, bx, by, bz, gorus = true) {
     const dx = bx - ax, dy = by - ay, dz = bz - az;
@@ -514,39 +526,42 @@ const Okul = (() => {
     AG = D;
     return D;
   }
+  // en yakın düğüm: yakından uzağa bakılır, ilk görülen alınır (her düğüme ışın atmak botları takıyordu)
+  let UZ = null;
   function enYakinDugum(x, y, z, gorulen = true) {
-    const D = yolAgi();
-    let en = null, ed = Infinity;
-    for (const n of D) {
-      if (Math.abs(n.y - y) > 1.2) continue;
-      const d = Math.hypot(n.x - x, n.z - z);
-      if (d < ed && (!gorulen || d < 1 || isinKes(x, y + 0.6, z, n.x, n.y + 0.6, n.z, false) >= 0.999)) { ed = d; en = n; }
+    const D = yolAgi(), N = D.length; if (!UZ || UZ.length !== N) UZ = new Float64Array(N);
+    let en = null, ed = Infinity, sira = null;
+    for (let i = 0; i < N; i++) { const n = D[i]; UZ[i] = Math.abs(n.y - y) > 1.2 ? Infinity : Math.hypot(n.x - x, n.z - z); }
+    for (let k = 0; k < N && !en; k++) {
+      let c = -1;
+      if (k < 12) { let v = Infinity; for (let i = 0; i < N; i++) if (UZ[i] < v) { v = UZ[i]; c = i; } }
+      else { sira ??= Array.from(UZ.keys()).filter(i => UZ[i] < Infinity).sort((a, b) => UZ[a] - UZ[b] || a - b); c = sira[k - 12] ?? -1; }
+      if (c < 0) break; const n = D[c], d = UZ[c]; if (k < 12) UZ[c] = Infinity;
+      if (!gorulen || d < 1 || isinKes(x, y + 0.6, z, n.x, n.y + 0.6, n.z, false) >= 0.999) en = n;
     }
     if (!en) for (const n of D) { const d = Math.hypot(n.x - x, n.z - z) + Math.abs(n.y - y) * 3; if (d < ed) { ed = d; en = n; } }
     return en;
   }
-  // A* yol bulma: düğüm listesi döner
+  // A* yol bulma: düğüm listesi döner. Açık düğümler küçükten büyüğe duran bir yığında tutulur; eşitlikte önce eklenen önce çıkar
+  let GY = null, FY = null, ON = null, SR = null, KP = null; const YF = [], YS = [], YI = [];
+  const kucuk = (a, b) => YF[a] < YF[b] || (YF[a] === YF[b] && YS[a] < YS[b]), degis = (a, b) => { let t = YF[a]; YF[a] = YF[b]; YF[b] = t; t = YS[a]; YS[a] = YS[b]; YS[b] = t; t = YI[a]; YI[a] = YI[b]; YI[b] = t; };
+  function yiginKoy(f, s, i) { let k = YF.length; YF.push(f); YS.push(s); YI.push(i); while (k > 0) { const u = (k - 1) >> 1; if (!kucuk(k, u)) break; degis(k, u); k = u; } }
+  function yiginAl() { const i = YI[0], son = YF.length - 1; degis(0, son); YF.pop(); YS.pop(); YI.pop(); let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let c = k; if (a < son && kucuk(a, c)) c = a; if (b < son && kucuk(b, c)) c = b; if (c === k) break; degis(k, c); k = c; } return i; }
   function yolBul(a, b) {
-    const D = yolAgi();
+    const D = yolAgi(), N = D.length;
     if (!a || !b) return [];
-    const g = new Map([[a.i, 0]]), once = new Map(), acik = new Set([a.i]), kapali = new Set();
+    if (!GY || GY.length !== N) { GY = new Float64Array(N); FY = new Float64Array(N); ON = new Int32Array(N); SR = new Int32Array(N); KP = new Uint8Array(N); }
+    GY.fill(Infinity); ON.fill(-1); SR.fill(-1); KP.fill(0); YF.length = YS.length = YI.length = 0;
     const h = n => Math.hypot(n.x - b.x, n.z - b.z) + Math.abs(n.y - b.y) * 2;
-    const f = new Map([[a.i, h(a)]]);
-    let tur = 0;
-    while (acik.size && tur++ < 5000) {
-      let c = null, cf = Infinity;
-      for (const i of acik) { const v = f.get(i); if (v < cf) { cf = v; c = i; } }
-      if (c === b.i) {
-        const yol = [D[c]]; let k = c;
-        while (once.has(k)) { k = once.get(k); yol.unshift(D[k]); }
-        return yol;
-      }
-      acik.delete(c); kapali.add(c);
-      const n = D[c];
+    let say = 0, tur = 0; GY[a.i] = 0; FY[a.i] = h(a); SR[a.i] = say++; yiginKoy(FY[a.i], SR[a.i], a.i);
+    while (YF.length && tur < 5000) {
+      const c = yiginAl(); if (KP[c]) continue; tur++;
+      if (c === b.i) { const yol = [D[c]]; let k = c; while (ON[k] >= 0) { k = ON[k]; yol.unshift(D[k]); } return yol; }
+      KP[c] = 1; const n = D[c];
       for (const j of n.k) {
-        if (kapali.has(j)) continue;
-        const m = D[j], gy = g.get(c) + Math.hypot(m.x - n.x, m.z - n.z) + Math.abs(m.y - n.y) * 1.5;
-        if (gy < (g.get(j) ?? Infinity)) { once.set(j, c); g.set(j, gy); f.set(j, gy + h(m)); acik.add(j); }
+        if (KP[j]) continue;
+        const m = D[j], gy = GY[c] + Math.hypot(m.x - n.x, m.z - n.z) + Math.abs(m.y - n.y) * 1.5;
+        if (gy < GY[j]) { ON[j] = c; GY[j] = gy; FY[j] = gy + h(m); if (SR[j] < 0) SR[j] = say++; yiginKoy(FY[j], SR[j], j); }
       }
     }
     return [];
@@ -561,7 +576,7 @@ const Okul = (() => {
   return {
     KAT, R, BOY, EGIK_BOY, GOZ, EGIK_GOZ, HIZ, KOSU_HIZ, SINIR, BINA, KUTULAR, SUSLER, ODALAR, MERDIVENLER, SEFFAF,
     DOGUS, USLER, TAKIM_DOGUS, ESYA_YERLERI, UCUS_DT,
-    yakinKutular, zeminY, isinKes, gorusVar, sistenGecer, yeniGovde, adim, bosMu, gozY, basKonum, egimPayi,
+    yakinKutular, zeminY, BASAMAK, basamakNo, basamakY, duzY, isinKes, gorusVar, sistenGecer, yeniGovde, adim, bosMu, gozY, basKonum, egimPayi,
     duvarDurumu, ucusAdim, ucusKonum, yolAgi, enYakinDugum, yolBul, serbestMi, odaAdi,
   };
 })();

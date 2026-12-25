@@ -214,7 +214,27 @@ const Sekil = (() => {
   // Tek satırda malzemeli parça
   function parca(g, mat, m4, o = {}) { const m = new T.Mesh(g, mat); if (m4) { m4.decompose(m.position, m.quaternion, m.scale); } m.castShadow = o.golge ?? true; m.receiveShadow = o.al ?? true; return m; }
 
-  return { rastgele, gurultu, fbm, yer, arasi, uzaklik, kutu, torna, uzat, cizim, boru, kure, silindir, halka, yumusat, uvKutu, boz, egrit, kaynastir, normalle, Yapi, parca, geoYap };
+  // Birleşik ağı bölgelere ayırır: köşe verisi ortak kalır, her bölgenin yalnız kendi üçgen listesi olur. f(x, y, z: üçgenin ortası) → bölge adı.
+  // Böylece ekranda görünmeyen bölge hiç çizilmez. Döner: Map(bölge → ağ)
+  function bol(m, f) {
+    const g = m.geometry, P = g.attributes.position.array, I = g.index.array, kd = g.userData.kademe, L = new Map(), S = new Map(); let kn = 0;
+    const kes = i => { while (kd && kn < kd.length && i >= kd[kn]) { for (const a of L.values()) a.kd[kn] = a.i.length; kn++; } };
+    for (let i = 0; i < I.length; i += 3) {
+      kes(i); const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, ad = f((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3);
+      let q = L.get(ad); if (!q) L.set(ad, q = { i: [], kd: Array(kn).fill(0) }); q.i.push(I[i], I[i + 1], I[i + 2]);
+    }
+    kes(I.length);
+    for (const [ad, q] of L) {
+      const y = new T.BufferGeometry(); for (const k in g.attributes) y.setAttribute(k, g.attributes[k]); y.setIndex(new T.BufferAttribute(new I.constructor(q.i), 1)); if (kd) y.userData.kademe = q.kd;
+      const B = y.boundingBox = new T.Box3(), v = new T.Vector3(); for (const j of q.i) B.expandByPoint(v.set(P[j * 3], P[j * 3 + 1], P[j * 3 + 2])); y.boundingSphere = B.getBoundingSphere(new T.Sphere());
+      const n = new T.Mesh(y, m.material); n.name = m.name; n.castShadow = m.castShadow; n.receiveShadow = m.receiveShadow; n.renderOrder = m.renderOrder; n.matrixAutoUpdate = m.matrixAutoUpdate; if (m.customDepthMaterial) n.customDepthMaterial = m.customDepthMaterial; S.set(ad, n);
+    }
+    return S;
+  }
+  // Bir grubun bütün ağlarını böler: Map(bölge → Group)
+  function grupBol(g, f) { const S = new Map(); for (const m of [...g.children]) for (const [ad, n] of bol(m, f)) { let q = S.get(ad); if (!q) { q = new T.Group(); q.name = g.name + '-' + ad; S.set(ad, q); } q.add(n); } return S; }
+
+  return { rastgele, gurultu, fbm, yer, arasi, uzaklik, kutu, torna, uzat, cizim, boru, kure, silindir, halka, yumusat, uvKutu, boz, egrit, kaynastir, normalle, Yapi, parca, geoYap, bol, grupBol };
 })();
 
 if (typeof module !== 'undefined') module.exports = Sekil;

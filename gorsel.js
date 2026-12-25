@@ -11,10 +11,10 @@ const Gorsel = (() => {
   // ---------- Kalite seviyeleri ----------
   // alan / alanUzak: yakın ve uzak gölge haritalarının yarıçapı (m); agac, ot: bitki yoğunluğu; bulanik: hız bulanıklığı örnek sayısı
   const SEVIYE = {
-    dusuk:  { ad: 'Düşük',  post: false, msaa: 0, golgeY: 1024, golgeU: 1024, uzakHer: 12, ao: 0,  isin: 0,  yans: 0,  parlama: 0, bulanik: 0, doku: 512,  oran: 1,    parcacik: 0.45, alan: 12, alanUzak: 62, agac: 0.45, bulut: 0 },
-    orta:   { ad: 'Orta',   post: true,  msaa: 2, golgeY: 1024, golgeU: 2048, uzakHer: 8,  ao: 0,  isin: 0,  yans: 0,  parlama: 1, bulanik: 0, doku: 512,  oran: 1,    parcacik: 0.7,  alan: 13, alanUzak: 70, agac: 0.7,  bulut: 1 },
-    yuksek: { ad: 'Yüksek', post: true,  msaa: 4, golgeY: 2048, golgeU: 2048, uzakHer: 5,  ao: 8,  isin: 14, yans: 16, parlama: 1, bulanik: 0, doku: 1024, oran: 1.25, parcacik: 1,    alan: 16, alanUzak: 74, agac: 1,    bulut: 1 },
-    ultra:  { ad: 'Ultra',  post: true,  msaa: 4, golgeY: 3072, golgeU: 4096, uzakHer: 4,  ao: 14, isin: 26, yans: 28, parlama: 1, bulanik: 0, doku: 1024, oran: 2,    parcacik: 1.4,  alan: 20, alanUzak: 88, agac: 1.3,  bulut: 2 },
+    dusuk:  { golgeHer: 3, ad: 'Düşük',  post: false, msaa: 0, golgeY: 1024, golgeU: 1024, uzakHer: 12, ao: 0,  isin: 0,  yans: 0,  parlama: 0, bulanik: 0, doku: 512,  oran: 1,    parcacik: 0.45, alan: 12, alanUzak: 62, agac: 0.45, bulut: 0 },
+    orta:   { golgeHer: 2, ad: 'Orta',   post: true,  msaa: 2, golgeY: 1024, golgeU: 2048, uzakHer: 8,  ao: 0,  isin: 0,  yans: 0,  parlama: 1, bulanik: 0, doku: 512,  oran: 1,    parcacik: 0.7,  alan: 13, alanUzak: 70, agac: 0.7,  bulut: 1 },
+    yuksek: { golgeHer: 2, ad: 'Yüksek', post: true,  msaa: 4, golgeY: 2048, golgeU: 2048, uzakHer: 5,  ao: 8,  isin: 14, yans: 16, parlama: 1, bulanik: 0, doku: 1024, oran: 1.25, parcacik: 1,    alan: 16, alanUzak: 74, agac: 1,    bulut: 1 },
+    ultra:  { golgeHer: 1, ad: 'Ultra',  post: true,  msaa: 4, golgeY: 3072, golgeU: 4096, uzakHer: 4,  ao: 14, isin: 26, yans: 28, parlama: 1, bulanik: 0, doku: 1024, oran: 2,    parcacik: 1.4,  alan: 20, alanUzak: 88, agac: 1.3,  bulut: 2 },
   };
   const SIRA = ['dusuk', 'orta', 'yuksek', 'ultra'];
   let kalite = 'yuksek', A = SEVIYE.yuksek, otomatik = true;
@@ -44,10 +44,11 @@ const Gorsel = (() => {
 
   // Cilalı zeminde yansıyan tavan lambaları ve pencereler (yerleri düzenli olduğu için hesapla bulunur; her kalitede çalışır)
   const GLSL_LAMBA = /* glsl */`
+float odaNo( float x, float s ) { return s < 0.0 ? step( -17.0, x ) + step( -8.0, x ) + step( 0.0, x ) + step( 8.0, x ) + step( 17.0, x ) : step( -14.0, x ) + step( -4.0, x ) + step( 4.0, x ) + step( 14.0, x ); }
 vec3 lambaYans( vec3 p, vec3 r ) {
 	float y0 = p.y > 3.3 ? 3.6 : 0.0, tt = ( y0 + 3.26 - p.y ) / max( r.y, 0.02 ), kor = step( abs( p.z ), 1.6 ); vec2 h = p.xz + r.xz * tt; float b = 0.03 + 0.020 * tt;
 	float ax = abs( mod( h.x + 1.5, 3.0 ) - 1.5 ), az = abs( h.y ), dz = kor > 0.5 ? az : min( abs( az - 4.2 ), abs( az - 7.2 ) ); vec2 ys = kor > 0.5 ? vec2( 0.28 ) : vec2( 0.58, 0.13 );
-	float ic = kor > 0.5 ? step( az, 1.5 ) : step( 1.7, az ) * step( az, 9.9 ) * step( 0.0, h.y * p.z );
+	float ic = kor > 0.5 ? step( az, 1.5 ) : step( 1.7, az ) * step( az, 9.9 ) * step( 0.0, h.y * p.z ) * step( 0.9, abs( h.x ) + step( 0.0, h.y ) * 9.0 ) * step( abs( odaNo( p.x, p.z ) - odaNo( h.x, p.z ) ), 0.5 );
 	float l = smoothstep( ys.x + b, ys.x - b, ax ) * smoothstep( ys.y + b, ys.y - b, dz ) * ic * step( abs( h.x ), 22.5 );
 	float s = p.z < 0.0 ? -1.0 : 1.0, tp = ( 9.9 - abs( p.z ) ) / max( r.z * s, 0.02 ), hy = p.y - y0 + r.y * tp, hx = p.x + r.x * tp, bb = 0.02 + 0.018 * tp;
 	float wx = abs( mod( hx - ( s > 0.0 ? 1.5 : 2.5 ) + 1.5, 3.0 ) - 1.5 ), var = s > 0.0 ? step( 2.9, abs( hx ) ) : step( abs( hx ), 16.2 ) * step( 0.9, abs( hx + 0.5 ) );
@@ -234,6 +235,7 @@ float zPuruz = 1.0, zOyuk = 1.0, zEk = 0.0;
     ren = new T.WebGLRenderer({ canvas: k, antialias: duz || dokun, powerPreference: 'high-performance', stencil: false });
     ren.outputColorSpace = T.SRGBColorSpace;
     ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap;
+    { const g = ren.shadowMap, f = g.render; g.render = (...a) => { ortuBitir(); f.apply(g, a); }; }
     ren.info.autoReset = false;
     otomatik = kayit === 'oto';
     kalite = otomatik ? tahminiKalite() : kayit;
@@ -248,7 +250,7 @@ float zPuruz = 1.0, zOyuk = 1.0, zEk = 0.0;
   // ekran kartında üretilmiş dokular silinir: hepsi yeniden hazırlanır.
   const onaranlar = [];
   function onar() {
-    sorguUz = null; sorgu = null; sorguHazir = []; gpuMs = 0; pmrem = ortamRT = kupRT = null;
+    sorguUz = null; sorgu = null; sorguHazir = []; gpuMs = 0; ortulen.forEach(e => { e.q = null; e.bek = false; ortuSifir(e); }); pmrem = ortamRT = kupRT = null;
     Object.keys(P).forEach(a => { P[a] = null; }); sonK = ''; denendi = false; boyutla(true);
     onaranlar.forEach(f => f()); golgeYenile();
   }
@@ -288,8 +290,7 @@ float zPuruz = 1.0, zOyuk = 1.0, zEk = 0.0;
     if (zorla || sonW !== genis * pr || sonH !== yuksek * pr) { ren.setPixelRatio(pr); ren.setSize(genis, yuksek, false); sonW = genis * pr; sonH = yuksek * pr; zorla = true; }
     if (!A.post) { hedefleriSil(); return; }
     if (!zorla && sonD === dinamik && sonK === kalite) return;
-    sonD = dinamik; sonK = kalite;
-    hedefleriSil();
+    hedefleriSil(); sonD = dinamik; sonK = kalite;      // önce sil, sonra yaz: silme sonK'yi boşaltır (ters sırada hedefler her karede yeniden kuruluyordu)
     const w = Math.max(2, Math.round(sonW * dinamik)), h = Math.max(2, Math.round(sonH * dinamik));
     const derin = new T.DepthTexture(w, h, T.UnsignedIntType); derin.format = T.DepthFormat; derin.minFilter = derin.magFilter = T.NearestFilter;
     const D = dar(), tek = { format: T.RedFormat };
@@ -315,10 +316,10 @@ float zPuruz = 1.0, zOyuk = 1.0, zEk = 0.0;
   // ================= Ekran geçişleri =================
   const DERINLIK = /* glsl */`
 uniform sampler2D tDerin; uniform mat4 zTersProj;
-vec3 gorusPoz( vec2 uv ) { vec4 p = zTersProj * vec4( uv * 2.0 - 1.0, texture2D( tDerin, uv ).r * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }
+vec3 gorusPoz( vec2 uv ) { vec4 p = zTersProj * vec4( uv * 2.0 - 1.0, texture2DLodEXT( tDerin, uv, 0.0 ).r * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }
 float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 `;
-  const M = {};
+  const M = {}, yansSahne = new T.Scene(); let yansYer = null; yansSahne.matrixAutoUpdate = false;
   function gecisleriKur() {
     // --- Köşe karartması (AO): yarım çözünürlük, derinlikten ---
     M.ao = n => gecis(DERINLIK + /* glsl */`
@@ -388,10 +389,37 @@ void main() {
 }`, { tK: { value: null }, zYon: { value: new T.Vector2() } });
 
     // --- Birleştirme: sahne + AO + toz sisi + huzme ---
-    M.birlestir = gecis(DERINLIK + /* glsl */`
+    M.birlestirU = { tDerin: { value: null }, tRenk: { value: null }, tAO: { value: null }, tIsin: { value: null }, zTersProj: { value: new T.Matrix4() }, zKamDunya: { value: new T.Matrix4() }, zKamPoz: { value: new T.Vector3() },
+      zGunes: { value: new T.Vector3() }, zSisRenk: { value: new T.Color() }, zSisGunes: { value: new T.Color() }, zIsinRenk: { value: new T.Color() }, zSis: { value: 0.004 }, zAO: { value: 1 }, zTaban: { value: -30 }, zKat: { value: 0.022 }, zPV: { value: new T.Matrix4() }, zPiksel: { value: new T.Vector2() } };
+    M.birlestir = {}; M.birlestirYap = defines => gecis(DERINLIK + /* glsl */`
 varying vec2 vUv; uniform sampler2D tRenk, tAO, tIsin; uniform mat4 zKamDunya; uniform vec3 zKamPoz, zGunes, zSisRenk, zSisGunes, zIsinRenk; uniform float zSis, zAO, zTaban, zKat;
-#ifdef YANS
-uniform mat4 zPV; uniform float zYansK; uniform sampler2D zGurultu; uniform vec3 zLambaP, zGokR;
+void main() {
+	vec3 c = texture2D( tRenk, vUv ).rgb;
+	float h = texture2D( tDerin, vUv ).r;
+	vec4 p4 = zTersProj * vec4( vUv * 2.0 - 1.0, h * 2.0 - 1.0, 1.0 ); vec3 vp = p4.xyz / p4.w;
+	vec3 w = ( zKamDunya * vec4( vp, 1.0 ) ).xyz, d = w - zKamPoz; float L = length( d ); d /= L;
+	if ( h < 1.0 ) {
+		#ifdef AO_VAR
+		float ao = texture2D( tAO, vUv ).r; ao = mix( 1.0, ao, zAO );
+		c *= mix( vec3( ao ), vec3( 1.0 ), vec3( 0.10, 0.05, 0.03 ) * ( 1.0 - ao ) );
+		#endif
+		// yükseklikle seyrelen sis (ışın boyunca tam integral)
+		float y0 = ( zKamPoz.y - zTaban ) * zKat, y1 = ( w.y - zTaban ) * zKat, dy = y1 - y0;
+		float ort = abs( dy ) < 0.01 ? exp( - max( y0, -2.0 ) ) : ( exp( - max( y0, -2.0 ) ) - exp( - max( y1, -2.0 ) ) ) / dy;
+		float od = L * zSis * ( 0.35 + max( ort, 0.0 ) ), f = 1.0 - exp( - od * 0.55 - od * od * 0.75 );
+		float g = pow( max( dot( d, zGunes ), 0.0 ), 6.0 );
+		c = mix( c, mix( zSisRenk, zSisGunes, g ), f );
+	}
+	#ifdef ISIN_VAR
+	c += texture2D( tIsin, vUv ).r * zIsinRenk;
+	#endif
+	gl_FragColor = vec4( c, 1.0 );
+}`, M.birlestirU, { defines });
+
+    // --- Cilalı zemin yansıması: yalnız zeminin ekranda kapladığı yere çizilir, rengin üstüne eklenir (dışarıda hiç çalışmaz) ---
+    M.yansima = n => new T.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, transparent: true, blending: T.AdditiveBlending, defines: { YANS: n }, uniforms: M.birlestirU,
+      vertexShader: 'varying float vKat; void main() { vKat = position.y > 2.0 ? 3.6 : 0.02; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }', fragmentShader: DERINLIK + /* glsl */`
+varying float vKat; uniform sampler2D tRenk; uniform mat4 zKamDunya, zPV; uniform vec3 zKamPoz; uniform vec2 zPiksel; uniform float zSis, zTaban, zKat; uniform sampler2D zGurultu; uniform vec3 zLambaP, zGokR;
 float h1( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 ` + GLSL_LAMBA + `
 vec3 zeminYans( vec3 w, vec3 d, float L ) {
@@ -407,41 +435,23 @@ vec3 zeminYans( vec3 w, vec3 d, float L ) {
 	}
 	vec3 yed = lambaYans( w, r );
 	if ( bul < 0.5 ) return yed;
-	float y = ( 0.0012 + 0.010 * t / ( t + L ) ); vec3 c = texture2D( tRenk, uv ).rgb * 0.34; c += ( texture2D( tRenk, uv + vec2( 0.0, y ) ).rgb + texture2D( tRenk, uv - vec2( 0.0, y ) ).rgb ) * 0.21; c += ( texture2D( tRenk, uv + vec2( y * 0.6, y * 2.0 ) ).rgb + texture2D( tRenk, uv - vec2( y * 0.6, y * 2.0 ) ).rgb ) * 0.12;
+	float y = ( 0.0012 + 0.010 * t / ( t + L ) ); vec3 c = texture2DLodEXT( tRenk, uv, 0.0 ).rgb * 0.34; c += ( texture2DLodEXT( tRenk, uv + vec2( 0.0, y ), 0.0 ).rgb + texture2DLodEXT( tRenk, uv - vec2( 0.0, y ), 0.0 ).rgb ) * 0.21; c += ( texture2DLodEXT( tRenk, uv + vec2( y * 0.6, y * 2.0 ), 0.0 ).rgb + texture2DLodEXT( tRenk, uv - vec2( y * 0.6, y * 2.0 ), 0.0 ).rgb ) * 0.12;
 	float ken = smoothstep( 0.0, 0.10, min( uv.x, 1.0 - uv.x ) ) * smoothstep( 0.0, 0.10, min( uv.y, 1.0 - uv.y ) );
 	return mix( yed, min( c, vec3( 6.0 ) ), ken );
 }
-#endif
 void main() {
-	vec3 c = texture2D( tRenk, vUv ).rgb;
-	float h = texture2D( tDerin, vUv ).r;
-	vec4 p4 = zTersProj * vec4( vUv * 2.0 - 1.0, h * 2.0 - 1.0, 1.0 ); vec3 vp = p4.xyz / p4.w;
-	vec3 w = ( zKamDunya * vec4( vp, 1.0 ) ).xyz, d = w - zKamPoz; float L = length( d ); d /= L;
-	if ( h < 1.0 ) {
-		#ifdef AO_VAR
-		float ao = texture2D( tAO, vUv ).r; ao = mix( 1.0, ao, zAO );
-		c *= mix( vec3( ao ), vec3( 1.0 ), vec3( 0.10, 0.05, 0.03 ) * ( 1.0 - ao ) );
-		#endif
-		#ifdef YANS
-		if ( zYansK > 0.5 && abs( w.x ) < 23.9 && abs( w.z ) < 9.9 && abs( w.y - ( w.y > 3.3 ? 3.6 : 0.02 ) ) < 0.009 + L * 0.0007 ) {
-			float fr = 0.045 + 0.955 * pow( 1.0 - max( - d.y, 0.0 ), 5.0 ), kr = texture2D( zGurultu, w.xz * 0.19 ).r, par = abs( w.z ) < 1.6 || w.y < 3.0 && abs( w.x ) < 4.0 || w.z < 0.0 && abs( w.x ) > 17.0 ? 1.0 : 0.62;
-			c += zeminYans( w, d, L ) * min( fr, 0.46 ) * par * mix( 0.55, 1.0, smoothstep( 0.32, 0.60, kr ) );
-		}
-		#endif
-		// yükseklikle seyrelen sis (ışın boyunca tam integral)
-		float y0 = ( zKamPoz.y - zTaban ) * zKat, y1 = ( w.y - zTaban ) * zKat, dy = y1 - y0;
-		float ort = abs( dy ) < 0.01 ? exp( - max( y0, -2.0 ) ) : ( exp( - max( y0, -2.0 ) ) - exp( - max( y1, -2.0 ) ) ) / dy;
-		float od = L * zSis * ( 0.35 + max( ort, 0.0 ) ), f = 1.0 - exp( - od * 0.55 - od * od * 0.75 );
-		float g = pow( max( dot( d, zGunes ), 0.0 ), 6.0 );
-		c = mix( c, mix( zSisRenk, zSisGunes, g ), f );
-	}
-	#ifdef ISIN_VAR
-	c += texture2D( tIsin, vUv ).r * zIsinRenk;
-	#endif
-	gl_FragColor = vec4( c, 1.0 );
-}`, { tDerin: { value: null }, tRenk: { value: null }, tAO: { value: null }, tIsin: { value: null }, zTersProj: { value: new T.Matrix4() }, zKamDunya: { value: new T.Matrix4() }, zKamPoz: { value: new T.Vector3() },
-      zGunes: { value: new T.Vector3() }, zSisRenk: { value: new T.Color() }, zSisGunes: { value: new T.Color() }, zIsinRenk: { value: new T.Color() }, zSis: { value: 0.004 }, zAO: { value: 1 }, zTaban: { value: -30 }, zKat: { value: 0.022 }, zPV: { value: new T.Matrix4() }, zYansK: { value: 0 }, zGurultu: ORTAK.zGurultu, zLambaP: ORTAK.zLambaP, zGokR: ORTAK.zGokR }, { defines: {} });
-
+	vec2 ek = gl_FragCoord.xy * zPiksel; float h = texture2DLodEXT( tDerin, ek, 0.0 ).r; if ( h >= 1.0 ) discard;
+	vec4 p4 = zTersProj * vec4( ek * 2.0 - 1.0, h * 2.0 - 1.0, 1.0 ); vec3 w = ( zKamDunya * vec4( p4.xyz / p4.w, 1.0 ) ).xyz, d = w - zKamPoz; float L = length( d ); d /= L;
+	if ( abs( w.x ) > 23.9 || abs( w.z ) > 9.9 || abs( w.y - vKat ) > 0.009 + L * 0.0007 ) discard;
+	float fr = 0.065 + 0.935 * pow( 1.0 - max( - d.y, 0.0 ), 4.6 ), kr = texture2DLodEXT( zGurultu, w.xz * 0.19, 0.0 ).r, par = abs( w.z ) < 1.6 || w.y < 3.0 && abs( w.x ) < 4.0 || w.z < 0.0 && abs( w.x ) > 17.0 ? 1.0 : 0.62;
+	vec3 c = zeminYans( w, d, L ) * min( fr, 0.46 ) * par * mix( 0.55, 1.0, smoothstep( 0.32, 0.60, kr ) );
+	float y0 = ( zKamPoz.y - zTaban ) * zKat, y1 = ( w.y - zTaban ) * zKat, dy = y1 - y0, ort = abs( dy ) < 0.01 ? exp( - max( y0, -2.0 ) ) : ( exp( - max( y0, -2.0 ) ) - exp( - max( y1, -2.0 ) ) ) / dy, od = L * zSis * ( 0.35 + max( ort, 0.0 ) );
+	gl_FragColor = vec4( c * exp( - od * 0.55 - od * od * 0.75 ), 1.0 );
+}` });
+    { // zemin kat, üst kat ve üst kattan merdiven boşluğundan görünen zemin
+      const dort = (...L) => { const g = new T.BufferGeometry(), v = []; L.forEach(([x1, x2, z1, z2, y]) => v.push(x1, y, z2, x2, y, z2, x2, y, z1, x1, y, z2, x2, y, z1, x1, y, z1)); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); const m = new T.Mesh(g, null); m.frustumCulled = false; yansSahne.add(m); return m; };
+      yansYer = [dort([-23.9, 23.9, -9.9, 9.9, 0.02]), dort([-23.9, 23.9, -9.9, 9.9, 3.6]), dort([-23.9, -16.5, -9.9, 1.7, 0.02], [16.5, 23.9, -9.9, 1.7, 0.02])];
+    }
     // --- Hız bulanıklığı: kameranın bir karede aldığı yola göre; izlenen araba net kalır ---
     M.bulanik = n => gecis(DERINLIK + /* glsl */`
 varying vec2 vUv; uniform sampler2D tRenk; uniform mat4 zKamDunya, zOnceki; uniform vec3 zAraba; uniform float zGuc;
@@ -499,7 +509,7 @@ vec3 agx( vec3 c ) {
 	c = clamp( log2( max( c, vec3( 1e-6 ) ) ), -12.47393, 4.026069 ); c = ( c + 12.47393 ) / 16.5;
 	c = egri( c );
 	float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-	c = max( pow( max( c, vec3( 0.0 ) ), vec3( 1.34 ) ) * 1.075 - 0.012, vec3( 0.0 ) );
+	c = max( pow( max( c, vec3( 0.0 ) ), vec3( 1.42 ) ) * 1.115 - 0.014, vec3( 0.0 ) );
 	c = mix( vec3( l ), c, zDoy );
 	c = mat3( 1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116 ) * c;
 	return clamp( c, 0.0, 1.0 );
@@ -529,8 +539,8 @@ void main() {
 	c *= mix( zGolgeR, zIsikR, smoothstep( 0.05, 0.75, l ) );
 	c += ( hash( gl_FragCoord.xy + fract( zZaman ) * 517.0 ) - 0.5 ) * ( 0.022 - 0.012 * l );
 	gl_FragColor = vec4( c, 1.0 );
-}`, { tRenk: { value: null }, tParla: { value: null }, zP: { value: new T.Vector2() }, zPoz: { value: 1 }, zParla: { value: 0.06 }, zZaman: { value: 0 }, zKararti: { value: 0.42 }, zDoy: { value: 1.32 }, zKeskin: { value: 0.35 }, zAci: { value: 1.7 }, zSars: { value: 0 }, zKirmizi: { value: 0 }, zDamla: { value: 0 },
-      zGolgeR: { value: new T.Color(0.97, 0.99, 1.03) }, zIsikR: { value: new T.Color(1.03, 1.0, 0.96) } });
+}`, { tRenk: { value: null }, tParla: { value: null }, zP: { value: new T.Vector2() }, zPoz: { value: 1 }, zParla: { value: 0.06 }, zZaman: { value: 0 }, zKararti: { value: 0.28 }, zDoy: { value: 1.22 }, zKeskin: { value: 0.35 }, zAci: { value: 1.7 }, zSars: { value: 0 }, zKirmizi: { value: 0 }, zDamla: { value: 0 },
+      zGolgeR: { value: new T.Color(0.98, 0.99, 1.02) }, zIsikR: { value: new T.Color(1.015, 1.0, 0.98) } });
   }
 
   // ================= Güneş =================
@@ -554,7 +564,7 @@ void main() {
     l.target.position.copy(_v); l.position.copy(_v).addScaledVector(gunesYon, uzaklik);
     l.updateMatrixWorld(); l.target.updateMatrixWorld();
   }
-  const ORT = { sis: 0.0042, sisRenk: new T.Color(0.55, 0.52, 0.48), sisGunes: new T.Color(1.3, 1.0, 0.7), isinRenk: new T.Color(1, 0.9, 0.72), isinGuc: 0.02, parlama: 0.055, icToz: 10 };
+  const ORT = { sis: 0.0042, sisRenk: new T.Color(0.55, 0.52, 0.48), sisGunes: new T.Color(1.3, 1.0, 0.7), isinRenk: new T.Color(1, 0.9, 0.72), isinGuc: 0.02, parlama: 0.055, icToz: 4 };
   function gunesAyarla({ yon, renk, siddet, poz, sis, sisRenk, sisGunes, isinRenk, isinGuc, parlama, sisTaban, sisKat }) {
     if (yon) gunesYon.copy(yon).normalize();
     if (renk) { gunesY.color.set(renk); gunesU.color.set(renk); }
@@ -568,10 +578,41 @@ void main() {
   }
   function golgeYenile() { if (gunesU) { gunesU.shadow.needsUpdate = true; gunesY.shadow.needsUpdate = true; kareNo = 0; } }
 
+  // ================= Arkada kalanı çizmemek =================
+  // Büyük parçaların (bir odanın eşyası, bir sokak, bir ağaç kümesi) kutusu ekran kartına sorulur: önünde engel olmayan tek noktası var mı?
+  // Yoksa parça ana çizimde atlanır; gölgesi yine çizilir. Cevap bir iki kare geç geldiği için görüş alanına yeni giren parça önce çizilir, sonra sorulur.
+  const ortulen = []; let ortuAcik = true, ortuMat = null, ortuGeo = null, ortuGL = null; const _ofr = new T.Frustum(), _opv = new T.Matrix4();
+  function ortuEkle(scene, L, kutu = null, pay = 0) {
+    if (dokun) return null;                                         // telefonda cevap geç gelir: orada uzaklık kuralı yeter
+    L = Array.isArray(L) ? L : [L]; if (!kutu) { kutu = new T.Box3(); L.forEach(o => kutu.expandByObject(o)); } if (kutu.isEmpty()) return null;
+    kutu = kutu.clone().expandByScalar(pay); ortuMat ??= new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, fog: false, toneMapped: false }); ortuGeo ??= new T.BoxGeometry(1, 1, 1);
+    const m = new T.Mesh(ortuGeo, ortuMat), e = { L, kutu, m, q: null, bek: false, kapali: false, bos: 0, gor: false, nesil: 0, qn: 0, sakli: [] };
+    kutu.getCenter(m.position); kutu.getSize(m.scale); m.updateMatrix(); m.matrixAutoUpdate = false; m.frustumCulled = false; m.visible = false; m.renderOrder = 1e5; m.name = 'ortu';
+    m.onBeforeRender = () => { e.q ??= ortuGL.createQuery(); ortuGL.beginQuery(ortuGL.ANY_SAMPLES_PASSED_CONSERVATIVE, e.q); };
+    m.onAfterRender = () => { ortuGL.endQuery(ortuGL.ANY_SAMPLES_PASSED_CONSERVATIVE); e.bek = true; e.qn = e.nesil; };
+    scene.add(m); ortulen.push(e); return e;
+  }
+  const ortuSifir = e => { e.nesil++; e.bos = 0; e.kapali = false; };      // görüş değişti: eski cevaplar geçersiz, parça çizilsin
+  function ortuHazirla(camera) {
+    if (!ortulen.length) return; ortuGL = ren.getContext(); camera.updateMatrixWorld(); _ofr.setFromProjectionMatrix(_opv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (let i = 0; i < ortulen.length; i++) {
+      const e = ortulen[i];
+      if (e.bek && ortuGL.getQueryParameter(e.q, ortuGL.QUERY_RESULT_AVAILABLE)) { e.bek = false; if (e.qn === e.nesil) { if (ortuGL.getQueryParameter(e.q, ortuGL.QUERY_RESULT)) { e.kapali = false; e.bos = 0; } else if (++e.bos > 1) e.kapali = true; } }
+      const gor = ortuAcik && _ofr.intersectsBox(e.kutu) && e.kutu.distanceToPoint(camera.position) > 0.12 && e.L.some(o => o.visible), yeni = gor && !e.gor;
+      if (gor !== e.gor) { e.gor = gor; ortuSifir(e); }
+      e.m.visible = gor && !e.bek && (yeni || e.kapali || e.bos > 0 || (kareNo + i) % 5 === 0);
+      if (gor && e.kapali) for (const o of e.L) if (o.visible) { o.visible = false; e.sakli.push(o); }
+    }
+  }
+  function ortuBitir() { for (const e of ortulen) { e.m.visible = false; while (e.sakli.length) e.sakli.pop().visible = true; } }
+
   // ================= Bir kareyi çiz =================
   let icKam = 0;                  // kamera binanın içindeyse 1 (yansıma, toz huzmesi, cam)
   let odak = null, odakOlcek = 1, uzakKare = -99, bulanik = 0;       // odak: izlenen nokta (araba); bulanik: hız bulanıklığı gücü
   const _o1 = new T.Vector3(), _o2 = new T.Vector3(), sonUzak = new T.Vector3(1e9, 0, 0), onceki = new T.Matrix4(), _vp = new T.Matrix4(); let oncekiVar = false;
+  // Uzak gölge haritasında çizilmeyecekler (binanın içindeki eşyalar: güneşi zaten duvarlar keser)
+  const uzakHaric = []; let haricVar = false;
+  function haricAyarla(v) { if (v === haricVar) return; haricVar = v; for (const m of uzakHaric) m.castShadow = !v; }
   let sahneEk = null;             // parçacıklar (ayrı sahne: yumuşak kenarlı çizilir)
   let ustSahne = null;            // isim etiketleri, hasar sayıları (film efektinden etkilenmez)
   const kare = { derin: { value: null }, tersProj: { value: new T.Matrix4() }, ekran: { value: new T.Vector2(1, 1) }, yumusak: { value: 0 } };
@@ -586,18 +627,18 @@ void main() {
       // yakın gölge izlenen arabanın çevresini, uzak gölge kameranın önündeki geniş alanı kaplar
       camera.getWorldDirection(_v2);
       const o = camera.position, yakin = odak ? _o1.copy(odak).addScaledVector(_v2, A.alan * 0.35) : _o1.copy(o).addScaledVector(_v2, A.alan * 0.8);
-      golgeYerlestir(gunesY, yakin, A.alan * odakOlcek, 65);
-      gunesY.shadow.needsUpdate = true;
+      if (gunesY.shadow.needsUpdate || !(kareNo % (A.golgeHer || 1))) { golgeYerlestir(gunesY, yakin, A.alan * odakOlcek, 65); gunesY.shadow.needsUpdate = true; }
       const uzakM = _o2.copy(odak || o).addScaledVector(_v2, A.alanUzak * 0.55), uzakta = sonUzak.distanceToSquared(uzakM) > (A.alanUzak * 0.12) ** 2;
-      if (gunesU.shadow.needsUpdate || kareNo - uzakKare >= A.uzakHer && (uzakta || kareNo - uzakKare > 24)) { uzakKare = kareNo; sonUzak.copy(uzakM); golgeYerlestir(gunesU, uzakM, A.alanUzak * odakOlcek, 260); gunesU.shadow.needsUpdate = true; }
+      if (gunesU.shadow.needsUpdate || kareNo - uzakKare >= A.uzakHer && (A.golgeHer < 2 || !gunesY.shadow.needsUpdate) && (uzakta || kareNo - uzakKare > 24)) { uzakKare = kareNo; sonUzak.copy(uzakM); golgeYerlestir(gunesU, uzakM, A.alanUzak * odakOlcek, 260); gunesU.shadow.needsUpdate = true; }
     }
+    if (gunesY) haricAyarla(gunesU.shadow.needsUpdate && !gunesY.shadow.needsUpdate);
     ren.shadowMap.autoUpdate = true;
     if (!A.post) { cizDuz(scene, camera); olcBit(); return; }
 
     const ters = camera.projectionMatrixInverse, a = P.ana, w = a.width, h = a.height;
     camera.layers.set(0);
     ren.setRenderTarget(a); ren.autoClear = true;
-    ren.render(scene, camera);
+    ortuHazirla(camera); ren.render(scene, camera); ortuBitir();
     ren.autoClear = false;
     const d = a.depthTexture;
     if (A.ao) {
@@ -619,13 +660,16 @@ void main() {
       b.tK.value = P.is1.texture; b.zYon.value.set(1 / P.is1.width, 0); gec(M.isinBul, P.is2);
       b.tK.value = P.is2.texture; b.zYon.value.set(0, 1 / P.is1.height); gec(M.isinBul, P.is1);
     }
-    const bm = M.birlestir, bu = bm.uniforms;
-    if (!!bm.defines.AO_VAR !== !!A.ao || !!bm.defines.ISIN_VAR !== !!isinVar || (bm.defines.YANS | 0) !== A.yans) { bm.defines = {}; if (A.ao) bm.defines.AO_VAR = 1; if (isinVar) bm.defines.ISIN_VAR = 1; if (A.yans) bm.defines.YANS = A.yans; bm.needsUpdate = true; }
-    bu.zPV.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); bu.zYansK.value = icKam;
+    const bu = M.birlestirU, bAd = (A.ao ? 'a' : '') + (isinVar ? 'i' : ''), bm = M.birlestir[bAd] ??= M.birlestirYap({ ...(A.ao && { AO_VAR: 1 }), ...(isinVar && { ISIN_VAR: 1 }) });
+    bu.zPV.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); bu.zPiksel.value.set(1 / w, 1 / h);
     bu.tRenk.value = a.texture; bu.tDerin.value = d; bu.tAO.value = P.ao1?.texture || null; bu.tIsin.value = P.is1?.texture || null;
     bu.zTersProj.value.copy(ters); bu.zKamDunya.value.copy(camera.matrixWorld); bu.zKamPoz.value.copy(camera.position); bu.zGunes.value.copy(gunesYon);
     bu.zSisRenk.value.copy(ORT.sisRenk); bu.zSisGunes.value.copy(ORT.sisGunes); bu.zIsinRenk.value.copy(ORT.isinRenk); bu.zSis.value = ORT.sis; bu.zTaban.value = taban; bu.zKat.value = kat;
     gec(bm, P.renk);
+    if (A.yans && icKam) {
+      const ym = (M.yansM ??= {})[A.yans] ??= M.yansima(A.yans), c = camera.position, ust = c.y > 3.6, mer = ust && Math.abs(c.x) > 17 && c.z < -1.4; yansYer[0].visible = !ust || mer; yansYer[1].visible = ust; yansYer[2].visible = ust && !mer;
+      yansYer.forEach(m => { m.material = ym; }); ren.shadowMap.autoUpdate = false; ren.render(yansSahne, camera);
+    }
     // parçacıklar: derinliğe bakıp yumuşak kaybolur
     kare.derin.value = d; kare.tersProj.value.copy(ters); kare.ekran.value.set(w, h); kare.yumusak.value = 1;
     if (sahneEk && sahneEk.children.length) { ren.shadowMap.autoUpdate = false; ren.setRenderTarget(P.renk); ren.render(sahneEk, camera); }
@@ -663,7 +707,7 @@ void main() {
   function cizDuz(scene, camera) {
     ren.toneMappingExposure = pozlama * ekPoz * 0.62; kare.yumusak.value = 0;      // ACES ortayı parlak verir: AgX'li kalitelerle aynı aydınlıkta dursun
     ren.setRenderTarget(null); ren.autoClear = true;
-    camera.layers.set(0); ren.render(scene, camera);
+    camera.layers.set(0); ortuHazirla(camera); ren.render(scene, camera); ortuBitir();
     ren.autoClear = false;
     if (sahneEk && sahneEk.children.length) { ren.shadowMap.autoUpdate = false; ren.render(sahneEk, camera); }
     ustCiz(scene, camera);
@@ -750,11 +794,13 @@ void main() {
   }
 
   return {
+    uzakHaric,
     netMat, GLSL_LAMBA, get icKam() { return icKam; }, set icKam(x) { icKam = x; }, yansimaCek, kur, ciz, boyutla, gunesKur, gunesAyarla, golgeYenile, ortamGokten, ortamYakala, kaliteAyarla, uygula, ortakEkle, gecis, gec, hedef,
     ORTAK, KARE: kare, SEVIYE, SIRA, ORT,
     degisince(f) { dinleyen.push(f); }, onarinca(f) { onaranlar.push(f); },
     // izlenen nokta, gölge alanı çarpanı ve hız bulanıklığı
-    odakla(p, olcek = 1, hizB = 0) { odak = p; odakOlcek = olcek; bulanik = hizB; }, kesinti() { oncekiVar = false; },
+    odakla(p, olcek = 1, hizB = 0) { odak = p; odakOlcek = olcek; bulanik = hizB; }, kesinti() { oncekiVar = false; ortulen.forEach(ortuSifir); },
+    ortuEkle, ortulen, get ortuAcik() { return ortuAcik; }, set ortuAcik(v) { ortuAcik = v; },
     ekran(o) { const u = M.son.uniforms; for (const k in o) u[k].value = o[k]; },
     set ekSahne(s) { sahneEk = s; }, get ekSahne() { return sahneEk; },
     get ren() { return ren; }, get A() { return A; }, get kalite() { return kalite; }, get otomatik() { return otomatik; }, get dokun() { return dokun; },

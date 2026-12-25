@@ -1,0 +1,32 @@
+// Oyunun gerçek sahnesi (Sahne.hazirla) ile deneme: bütün parçalar birlikte.
+//   deneme.html?js=bina.js,esya.js,bahce.js,insan-veri.js,model.js,hareket.js,karakter.js,karakter-eski.js,efekt.js,eller-veri.js,eller.js,sahne.js&d=deneme-sahne&saat=ikindi&grafik=yuksek
+// konsol: await gor('ad', [[x,y,z,yaw,pitch,fov?],…], sütun)   saat('aksam')   olc()    (yaw okul.js'teki gibi: 0 = +x, PI/2 = +z)
+window.HATA = []; addEventListener('error', e => HATA.push(String(e.message) + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno)); addEventListener('unhandledrejection', e => HATA.push('soz: ' + (e.reason?.stack || e.reason))); { const e = console.error; console.error = (...a) => { HATA.push(a.map(q => q?.stack || String(q)).join(' ').slice(0, 1400)); e(...a); }; }
+window.elle = true; let kurMs = 0; const adimMs = {}, goz = { x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, fov: 72 }, ek = []; let gT = 0;
+(async () => { const t = performance.now(); let s = t, o = ''; await Sahne.hazirla(document.getElementById('sahne'), (a, k) => { const n = performance.now(); if (a !== o) { if (o) adimMs[o] = Math.round(n - s); s = n; o = a; } document.title = Math.round(k * 100) + ' ' + a; }); kurMs = Math.round(performance.now() - t); Gorsel.sabit = true; don(3); document.title = 'hazir'; })();
+function kareCiz(dt = 1 / 60) { gT += dt; if (!goz.menu) Sahne.kameraFP(goz.x, goz.y, goz.z, goz.yaw, goz.pitch, 0, goz.fov); else Sahne.menuKamera(goz.menu); ek.forEach(f => f(dt)); Sahne.ciz(dt, gT); }
+function don(n = 1, dt) { for (let i = 0; i < n; i++) kareCiz(dt); return Gorsel.olcum; }
+const saat = a => { Sahne.saatAyarla(a); don(2); };
+// [x,y,z,yaw,pitch,fov,önce] ya da { menu: saniye }
+function pano(L, sut = 3, n = 3, W = 1650, H = 1080) {
+  let c = document.getElementById('pano'); if (!c) { c = document.createElement('canvas'); c.id = 'pano'; c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:5'; document.body.append(c); }
+  const S = document.getElementById('sahne'), sat = Math.ceil(L.length / sut); c.width = W; c.height = H; const x = c.getContext('2d'), w = W / sut, h = H / sat, oran = w / h; let r;
+  L.forEach((b, i) => { if (b.menu !== undefined) goz.menu = b.menu + 0.001; else { goz.menu = 0; Object.assign(goz, { x: b[0], y: b[1], z: b[2], yaw: b[3], pitch: b[4] || 0, fov: b[5] || 72 }); b[6]?.(); } Gorsel.kesinti(); Gorsel.golgeYenile(); don(8, 0.5); r = don(n, 1 / 60); const sw = S.width, sh = S.height, kw = Math.min(sw, sh * oran), kh = kw / oran; x.drawImage(S, (sw - kw) / 2, (sh - kh) / 2, kw, kh, (i % sut) * w, Math.floor(i / sut) * h, w - 3, h - 3); });
+  return r;
+}
+async function gor(ad, L, sut = 3, W = 1650, H = 1080, n = 3) { const r = pano(L, sut, n, W, H), y = await kaydet(ad, document.getElementById('pano'), W); document.getElementById('pano').remove(); return JSON.stringify({ y, r, hata: HATA.slice(0, 5), n: HATA.length, kurMs }); }
+function olc(L = [[-14, 1.6, 0, 0], [-5, 1.6, 3, 2.6], [0, 1.6, 26, -1.57], [30, 1.6, 28, -2.4], [-20, 5.2, -9, 0.6]]) { return L.map(b => { goz.menu = 0; Object.assign(goz, { x: b[0], y: b[1], z: b[2], yaw: b[3], pitch: b[4] || 0, fov: 72 }); don(6); const t = performance.now(); let c = 0, u = 0; for (let i = 0; i < 20; i++) { const r = don(1); c = Math.max(c, r.cagri || 0); u = Math.max(u, r.ucgen || 0); } const gl = Gorsel.ren.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return [c, u, +((performance.now() - t) / 20).toFixed(1)]; }); }
+
+// Görünen modeller ile kural kutuları uyuşuyor mu: derinlik çizilir, Okul.isinKes ile karşılaştırılır. A: görünen engel var kural serbest, B: kural engel görünen yok
+async function uyum(NK, fark = 0.3) {
+  const T = THREE, N = 80, M = 46, R = Gorsel.ren, S = Sahne.scene, rt = new T.WebGLRenderTarget(N, M, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), kam = new T.PerspectiveCamera(62, N / M, 0.05, 120), buf = new Float32Array(N * M * 4), A = {}, B = {}, v = new T.Vector3();
+  const mat = new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: 'varying vec3 v; void main() { vec4 p = vec4( position, 1.0 );\n#ifdef USE_INSTANCING\n p = instanceMatrix * p;\n#endif\n p = modelViewMatrix * p; v = p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 v; void main() { gl_FragColor = vec4( length( v ), 0.0, 0.0, 1.0 ); }' }); let is = 0;
+  for (const [x, y, z] of NK) for (let q = 0; q < 4; q++) {
+    Object.assign(goz, { x, y, z, yaw: q * Math.PI / 2, pitch: -0.12, fov: 72, menu: 0 }); don(1); kam.position.set(x, y, z); kam.rotation.set(-0.12, -goz.yaw - Math.PI / 2, 0, 'YXZ'); kam.updateMatrixWorld();
+    const gizli = []; S.traverse(m => { if ((m.isMesh || m.isPoints || m.isSprite || m.isLine) && m.visible && (m.material.transparent || m.material.alphaTest || m.material.colorWrite === false || m.name === 'gok' || !m.isMesh || m.renderOrder > 50)) { gizli.push(m); m.visible = false; } }); Sahne.camera.visible = false;
+    S.overrideMaterial = mat; const h = R.getRenderTarget(), c = R.getClearColor(new T.Color()), ca = R.getClearAlpha(), bg = S.background; S.background = null; R.setRenderTarget(rt); R.setClearColor(0, 0); R.clear(); R.render(S, kam); R.readRenderTargetPixels(rt, 0, 0, N, M, buf); R.setRenderTarget(h); R.setClearColor(c, ca); S.background = bg; S.overrideMaterial = null; gizli.forEach(m => { m.visible = true; }); Sahne.camera.visible = true;
+    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const d = buf[(j * N + i) * 4] || 80; v.set((i + 0.5) / N * 2 - 1, (j + 0.5) / M * 2 - 1, 0.5).unproject(kam).sub(kam.position).normalize(); const k = Okul.isinKes(x, y, z, x + v.x * 60, y + v.y * 60, z + v.z * 60, true) * 60; is++; const e = Math.min(d, k), py = y + v.y * e, kt = y > 3 ? 3.6 : 0; if (Math.abs(d - k) < fark || e > 45 || py < 0.12 || Math.abs(py - 3.6) < 0.14) continue; const px = x + v.x * e, pz = z + v.z * e, K = d < k ? A : B, ad = [px, py, pz].map(t => Math.round(t * 2) / 2).join(' '), s = (K[ad] ??= [0, 0, 0, 0, 0]); s[0]++; s[1] += px; s[2] += py; s[3] += pz; s[4] += Math.abs(d - k); }
+    if (q === 3) await new Promise(r => setTimeout(r, 0));
+  }
+  const say = K => Object.values(K).filter(s => s[0] > 5).sort((a, b) => b[0] - a[0]).slice(0, 45).map(s => s[0] + '@' + [1, 2, 3].map(i => (s[i] / s[0]).toFixed(1)).join(',') + '~' + (s[4] / s[0]).toFixed(1)).join('  '); rt.dispose(); return { is, A: say(A), B: say(B) };
+}

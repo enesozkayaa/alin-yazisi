@@ -5,7 +5,7 @@
 // =============================================================
 
 const Oyun = (() => {
-  const SURUM = 2;   // sw.js ONBELLEK numarasıyla aynı tut; oyuncular farklı sürümdeyse uyarı çıkar
+  const SURUM = 3;   // sw.js ONBELLEK numarasıyla aynı tut; oyuncular farklı sürümdeyse uyarı çıkar
   const $ = id => document.getElementById(id);
   const O = Okul, ES = Motor.ESYALAR;
   const dokun = matchMedia('(pointer: coarse)').matches;
@@ -27,6 +27,8 @@ const Oyun = (() => {
   const takimli = m => m === 'takim' || m === 'bayrak';
 
   Sahne.kur($('sahne'));
+  // görüntü kalitesi: bütün dokular ona göre hazırlandığı için sayfa yeniden açılır
+  { const g = $('grafik'); try { g.value = localStorage.getItem('ay.grafik') || 'oto'; } catch (e) { } if (!g.value) g.value = 'oto'; g.onchange = () => { try { localStorage.setItem('ay.grafik', g.value); const a = $('adim').value.trim(); if (a) localStorage.setItem('ay.ad', a.slice(0, 14)); } catch (e) { } location.reload(); }; }
   let mod = null;   // 'yerel' | 'ev' | 'misafir'
   const ayarVarsayilan = () => ({ mod: 'herkes', sure: 300, botZorluk: 'orta', esya: true, turSayi: 3 });
   let lobi = { ayar: ayarVarsayilan(), botlar: [], takim: {} };
@@ -55,7 +57,7 @@ const Oyun = (() => {
     const ad = adAl(); if (!ad) return;
     const kod = $('odaKoduGir').value.trim().toUpperCase();
     if (kod.length < 5) { $('girisDurum').textContent = 'Oda kodunu yaz (5 harf).'; return; }
-    mod = 'misafir'; $('girisDurum').textContent = 'Bağlanılıyor…'; Ag.katil(kod, ad);
+    odadayim = hazirDedim = false; mod = 'misafir'; $('girisDurum').textContent = 'Bağlanılıyor…'; Ag.katil(kod, ad);
   };
   $('odaKoduGir').addEventListener('keydown', e => { if (e.key === 'Enter') $('katilBtn').click(); });
   function ekranGoster(ad) {
@@ -72,6 +74,15 @@ const Oyun = (() => {
   function yay(m) { if (mod === 'yerel') mesaj(m); else Ag.yayinla(m); }
   function eve(m) { if (mod === 'yerel') Motor.girdi('ben', m); else Ag.eveGonder(m); }
   const motorCikis = { herkese: m => yay(m) };
+  // Okul herkesin telefonunda yüklenmeden zil çalmasın: misafir "hazırım" der, oda sahibi (en çok 20 sn) bekler
+  const hazirlar = new Set(); let odadayim = false, hazirDedim = false, baslaBekler = 0;
+  const bekleYazi = () => (mod === 'yerel' ? '⏳ Okul hazırlanıyor, zil birazdan çalacak…' : `⏳ Okul yükleniyor: ${yuklenenler().map(p => p.ad).join(', ')}. Hazır olunca zil kendiliğinden çalar.`);
+  const yuklenenler = () => insanlar().filter(o => (o.id === benimId() ? !Sahne.hazir : !hazirlar.has(o.id)));
+  setInterval(() => {
+    if (mod === 'misafir' && odadayim && Sahne.hazir && !hazirDedim) { hazirDedim = true; eve({ tip: 'hazir' }); }
+    if (!baslaBekler) return; if (!yonetici() || (G && !G.bitti)) { baslaBekler = 0; return; }
+    const l = yuklenenler(); if (!l.length || (performance.now() - baslaBekler > 20000 && Sahne.hazir)) { baslaBekler = 0; baslat(true); }
+  }, 250);
   Ag.kabulKurali(n => {
     if (G && !G.bitti) return 'Oyun başladı; bitince tekrar dene.';
     if (n + lobi.botlar.length >= AZAMI) return `Oda dolu (en fazla ${AZAMI} kişi).`;
@@ -81,7 +92,7 @@ const Oyun = (() => {
   Ag.on('hata', m => { $('girisDurum').textContent = m; $('lobiDurum').textContent = m; });
   Ag.on('oyuncular', () => { if (mod === 'ev') { while (Ag.oyuncular.length + lobi.botlar.length > AZAMI && lobi.botlar.length) lobi.botlar.pop(); lobiYay(); } lobiCiz(); });
   Ag.on('mesaj', m => mesaj(m));
-  Ag.on('evMesaj', (m, id) => { if (G && !G.bitti) Motor.girdi(id, m); });
+  Ag.on('evMesaj', (m, id) => { if (m.tip === 'hazir') { hazirlar.add(id); if (!G) lobiCiz(); return; } if (G && !G.bitti) Motor.girdi(id, m); });
   Ag.on('koptu', o => { if (mod === 'ev' && G && !G.bitti) Motor.cikis(o.id); });
   Ag.on('evKoptu', () => menuyeDon('Oda sahibiyle bağlantı koptu.'));
 
@@ -115,7 +126,7 @@ const Oyun = (() => {
     $('lobiListe').innerHTML = L.map((p, i) => {
       const t = takimAl(p.id, i);
       const rozet = tk ? `<button class="takimRozet" data-takim="${p.id}" style="--t:${TAKIM_HEX[t]}" ${yonetici() ? '' : 'disabled'}>${TAKIM_EM[t]} ${TAKIM_AD[t]}</button>` : '';
-      return `<li style="--r:${tk ? TAKIM_HEX[t] : renkHex(i)}"><span>${p.id === benimId() ? '⭐ ' : ''}${p.bot ? '🤖 ' : ''}${kacis(p.ad)}${p.ses ? ' 🎤' : ''}</span><span>${rozet}${p.bot && yonetici() ? ` <button data-sil="${p.id}">✖</button>` : ''}</span></li>`;
+      return `<li style="--r:${tk ? TAKIM_HEX[t] : renkHex(i)}"><span>${p.id === benimId() ? '⭐ ' : ''}${p.bot ? '🤖 ' : ''}${kacis(p.ad)}${p.ses ? ' 🎤' : ''}${mod === 'ev' && !p.bot && p.id !== benimId() && !hazirlar.has(p.id) ? ' ⏳' : ''}</span><span>${rozet}${p.bot && yonetici() ? ` <button data-sil="${p.id}">✖</button>` : ''}</span></li>`;
     }).join('');
     $('lobiListe').querySelectorAll('[data-sil]').forEach(b => { b.onclick = () => { lobi.botlar = lobi.botlar.filter(x => x.id !== b.dataset.sil); lobiDegisti(); }; });
     $('lobiListe').querySelectorAll('[data-takim]').forEach(b => { b.onclick = () => { if (!yonetici()) return; const id = b.dataset.takim, i = L.findIndex(p => p.id === id); lobi.takim[id] = 1 - takimAl(id, i); Ses.tik(); lobiDegisti(); }; });
@@ -132,7 +143,7 @@ const Oyun = (() => {
     if (yonetici()) {
       let d = L.length < 2 ? (mod === 'yerel' ? 'En az 1 bot ekle.' : 'En az 2 oyuncu gerekli. Oda kodunu gönder ya da bot ekle.') : 'Hazır olunca zili çal!';
       if (tk && L.length >= 2) { const s = [0, 0]; L.forEach((p, i) => s[takimAl(p.id, i)]++); if (!s[0] || !s[1]) d = 'İki takımda da en az 1 kişi olmalı.'; }
-      $('lobiDurum').textContent = d;
+      $('lobiDurum').textContent = baslaBekler ? bekleYazi() : d;
     } else if (!/Sürümün/.test($('lobiDurum').textContent)) $('lobiDurum').textContent = 'Oda sahibi oyunu başlatacak…';
   }
   SECIMLER.forEach(([el, k, f]) => $(el).querySelectorAll('button').forEach(b => { b.onclick = () => { if (!yonetici()) return; lobi.ayar[k] = f(b.dataset.v); Ses.tik(); lobiDegisti(); }; }));
@@ -140,20 +151,21 @@ const Oyun = (() => {
   $('lobiCikBtn').onclick = () => menuyeDon('');
   $('lobiMikBtn').onclick = mikDegistir;
   $('baslaBtn').onclick = baslat;
-  function baslat() {
+  function baslat(simdi) {
     if (!yonetici()) return;
     const L = tumOyuncular(), a = lobi.ayar;
     const geri = msg => { if (G) { oyunTemizle(); ekranGoster('lobi'); lobiCiz(); } $('lobiDurum').textContent = msg; };
     if (L.length < 2) return geri('En az 2 oyuncu gerekli (bot ekleyebilirsin).');
     if (takimli(a.mod)) { const s = [0, 0]; L.forEach((p, i) => s[takimAl(p.id, i)]++); if (!s[0] || !s[1]) return geri('İki takımda da en az 1 kişi olmalı.'); }
     Ses.baslat();
+    const yuk = yuklenenler(); if (yuk.length && simdi !== true) { if (baslaBekler && Sahne.hazir) baslaBekler = 0; else { baslaBekler = performance.now(); return geri(bekleYazi()); } }
     Motor.baslat(L.map((p, i) => ({ id: p.id, ad: p.ad, bot: !!p.bot, renk: i, takim: takimli(a.mod) ? takimAl(p.id, i) : -1 })), { ...a }, motorCikis);
   }
   function menuyeDon(neden) {
     Motor.durdur();
     Ag.kapat();
     oyunTemizle();
-    mod = null;
+    mod = null; odadayim = hazirDedim = false; baslaBekler = 0; hazirlar.clear();
     ekranGoster('giris');
     $('girisDurum').textContent = neden || '';
     mikCiz();
@@ -204,7 +216,18 @@ const Oyun = (() => {
     const c = Sahne.camera.position; const d = Math.hypot(c.x - x, c.z - z), dy = Math.abs(c.y - y);
     return Math.max(0, Math.min(1, 1.1 - d / menzil)) * (dy > 2.5 ? 0.35 : 1);
   }
-  const r2 = v => Math.round(v * 100) / 100;
+  const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+  // Çizimdeki yükseklik: basamaklarda gövde de göz de rampadaymış gibi akar, kaldırıma çıkınca zıplamaz.
+  // Havada gerçek yükseklik geçerlidir; ikisi arasındaki fark 0,07 saniyede erir. (Kurallar gerçek yüksekliği kullanır.)
+  const yukYeni = () => ({ yer: null, f: 0 });
+  function yukseklik(Y, x, y, z, yerde, dt) {
+    const h = yerde ? O.duzY(x, z, y) : y;
+    if (Y.yer === null || Math.hypot(x - Y.x, z - Y.z) > 2 || Math.abs(h - Y.h) > 1.5) Y.f = 0;
+    else if (Y.yer !== yerde) Y.f += Y.h - h;
+    else if (yerde && Math.abs(h - Y.h) > 0.03 + 0.7 * Math.hypot(x - Y.x, z - Y.z)) Y.f += Y.h - h;
+    Y.f = Math.max(-0.45, Math.min(0.45, Y.f)) * Math.exp(-dt / 0.07); if (Math.abs(Y.f) < 0.0005) Y.f = 0;
+    Y.yer = yerde; Y.x = x; Y.z = z; Y.h = h; return h + Y.f;
+  }
 
   // ---------- Oyun kurulumu ----------
   function govdeleriSil() { if (G) G.govdeler.forEach(c => { Sahne.karakterSil(c.K); Sahne.scene.remove(c.et); Sahne.temizle(c.et); }); }
@@ -226,7 +249,7 @@ const Oyun = (() => {
       oyuncular: m.oyuncular, ayar: m.ayar, benNo, t: -4, tur: 0, numara: {}, govdeler: new Map(), ben: null,
       olu: new Set(), cikti: new Set(), puan: { p: {}, e: {}, o: {}, g: {}, tk: [0, 0] }, envanter: [], secili: 0, yaz: '', yanlisKalan: Motor.YANLIS_HAK,
       etkiler: [], ucanlar: new Map(), tuzaklar: new Map(), bayraklar: null, donmaBit: -9, sersemBit: -9, korBit: -9, korSure: 1,
-      duvar: 0, faz: 'oyun', bitti: false, izle: null, olum: null, sonGonder: 0, adimT: 0, sure: 300, durbunTut: false, durbunDokun: false, foto: null, tabloAcik: false,
+      duvar: 0, faz: 'oyun', bitti: false, izle: null, olum: null, sonGonder: 0, sure: 300, durbunTut: false, durbunDokun: false, foto: null, tabloAcik: false, goz: null, inis: 0, inisV: 0,
     };
     G.oyuncular.forEach(p => { G.puan.p[p.no] = 0; G.puan.e[p.no] = 0; G.puan.o[p.no] = 0; G.puan.g[p.no] = 0; });
     ekranGoster('hud');
@@ -248,9 +271,15 @@ const Oyun = (() => {
       const renk = tk ? TAKIM_HEX[p.takim] : renkHex(p.renk);
       const et = Sahne.etiketYap((p.bot ? '🤖 ' : '') + p.ad, renk);
       const s = { x, y, z, yaw, pitch: 0, hiz: 0, yerde: true, egim: 0 };
-      G.govdeler.set(no, { K, et, s, hedef: { x, y, z, yaw, pitch: 0, anim: 1, egim: 0 }, adimT: Math.random() * 0.4 });
-      if (no === G.benNo) { G.ben = O.yeniGovde(x, y, z, yaw); kam.yaw = yaw; kam.pitch = 0; }
+      // ayağın yere değdiği an: adım sesi, bahçede hafif toz (çömelen sessizdir)
+      s.basti = (bx, bz, g) => {
+        if (g !== 1 || !G || !s.yerde || s.egik) return; const ben = no === G.benNo && G.ben, q = ben ? (s.hiz > 1.5 ? 0.6 : 0) : s.hiz > 0 ? sesGucu(s.x, s.y, s.z, 20) * 0.8 : 0; if (q <= 0.016) return;
+        Ses.adim(q, s.kos); if (!ben) Sahne.adimTozu?.(bx, s.y, bz, s.kos);
+      };
+      G.govdeler.set(no, { K, et, s, iz: [], saat: Akis.saat(), ts: -1e15, yuk: yukYeni(), dustu: 0 });
+      if (no === G.benNo) { G.ben = O.yeniGovde(x, y, z, yaw); G.goz = null; kam.yaw = yaw; kam.pitch = 0; Sahne.elRenk?.(renk); }
     }
+    G.gunNo = m.gun; Sahne.gunAyarla?.(m.gun);
     Sahne.kutuKur(m.kutular || []);
     G.bayraklar = m.bayraklar;
     Sahne.bayraklariKur(!!m.bayraklar);
@@ -264,6 +293,14 @@ const Oyun = (() => {
       const bilgi = tk ? `Sen ${TAKIM_EM[takimOf(G.benNo)]} ${TAKIM_AD[takimOf(G.benNo)]} takımdasın.` : 'Rakiplerinin alnındaki numaraya bak!';
       buyuk(`🏷️ Numaran: ${G.numara[G.benNo]}`, bilgi, 3200);
     } else izlemeyeBasla();
+  }
+  // okul yüklenmeden başlanmışsa (yavaş telefon) basit gövdelerin yerine gerçek öğrenciler geçer
+  function gercekGovdeler() {
+    G.govdeler.forEach((c, no) => {
+      if (c.K._yeni) return; const p = G.oyuncular[no], K = Sahne.karakterYap(p.renk, takimModu() ? p.takim : -1, no); if (!K._yeni) { Sahne.karakterSil(K); return; }
+      Sahne.karakterSil(c.K); c.K = K; c.bayrak = undefined; Sahne.numaraYaz(K, G.numara[no]); if (G.olu.has(no)) K.g.visible = false;
+    });
+    if (G.gunNo !== undefined) Sahne.gunAyarla?.(G.gunNo);
   }
   function numaramCiz(degisti) {
     const n = G?.numara[G.benNo] || '----';
@@ -379,11 +416,11 @@ const Oyun = (() => {
       const o = [goz.x + f[0] * 0.35, goz.y - 0.1, goz.z + f[2] * 0.35];
       const v = [f[0] * 12 + p.vx * 0.4, f[1] * 12 + 2.6, f[2] * 12 + p.vz * 0.4];
       // önce kendi listemizden düş: ev sahibinin cevabı (envanter) hemen gelebilir
-      G.envanter.splice(i, 1); Ses.firlat();
+      G.envanter.splice(i, 1); Ses.firlat(); Sahne.elAt?.(tur);
       eve({ tip: 'kullan', i, tur, o: o.map(r2), v: v.map(r2) });
     } else if (tur === 'tuzak') {
       G.envanter.splice(i, 1);
-      akis('🪤 Tuzak kuruldu. Rakip basarsa 4 saniye donar!', 'iyi'); Ses.tikirti();
+      akis('🪤 Tuzak kuruldu. Rakip basarsa 4 saniye donar!', 'iyi'); Ses.tikirti(); Sahne.elAt?.('tuzak');
       eve({ tip: 'kullan', i, tur });
     } else if (tur === 'kamera') {
       fotoCek();
@@ -396,7 +433,7 @@ const Oyun = (() => {
     Ses.deklansor();
     $('flasKatman').style.transition = 'none'; $('flasKatman').style.opacity = 0.6;
     requestAnimationFrame(() => { $('flasKatman').style.transition = 'opacity .4s'; $('flasKatman').style.opacity = 0; });
-    const c = Sahne.fotoCek(durbunAktif() ? 12 : 30);
+    const c = Sahne.fotoCek(durbunAktif() ? 12 : 30); Sahne.elFoto?.();
     const t = $('fotoTuval'); t.width = c.width; t.height = c.height; t.getContext('2d').drawImage(c, 0, 0);
     $('foto').classList.remove('gizli'); $('foto').style.animation = 'none'; void $('foto').offsetWidth; $('foto').style.animation = '';
     G.fotoBit = G.t + 7;
@@ -417,7 +454,7 @@ const Oyun = (() => {
     switch (m.tip) {
       case 'lobi':
         if (mod === 'ev' || mod === 'yerel') return;
-        lobi = m.lobi;
+        lobi = m.lobi; odadayim = true;
         if (m.surum !== SURUM) $('lobiDurum').textContent = `⚠️ Sürümün farklı (sen ${SURUM}, oda ${m.surum}). Sayfayı yenile.`;
         lobiCiz(); return;
       case 'lobiyeDon': oyunTemizle(); ekranGoster('lobi'); lobiCiz(); return;
@@ -497,8 +534,12 @@ const Oyun = (() => {
     G.olu.add(m.no);
     if (m.puan) G.puan = m.puan;
     const c = G.govdeler.get(m.no);
-    if (c) { c.K.g.visible = false; c.et.visible = false; }
     const ben = m.no === G.benNo, eleyenBen = m.katil === G.benNo;
+    if (c) {
+      // alnındaki numara silinir, olduğu yere çöker, defter yapraklarına karışıp kaybolur
+      const s = c.s; c.et.visible = false; Object.assign(s, { hiz: 0, kos: false, geri: false, durbun: false, donmus: false }); c.dustu = !ben && Sahne.karakterDusur?.(c.K) ? 1.05 : 0; c.vy = 0; if (!c.dustu) c.K.g.visible = false;
+      Sahne.etkiBaslat({ tur: 'eleme', x: s.x, y: s.y, z: s.z, renk: takimModu() ? TAKIM_HEX[takimOf(m.no)] : renkHex(G.oyuncular[m.no].renk) }, G.t);
+    }
     const kurbanAd = ad(m.no);
     if (m.neden === 'elendi') akis(`🎯 ${ad(m.katil)} → ${kurbanAd} (${m.s})`, ben ? 'kotu' : eleyenBen ? 'iyi' : '');
     else if (m.neden === 'yanlis') akis(`❌ ${kurbanAd} 3 kez yanlış yazdı, elendi!`, ben ? 'kotu' : '');
@@ -527,11 +568,11 @@ const Oyun = (() => {
     G.numara[m.no] = m.n;
     const c = G.govdeler.get(m.no); if (!c) return;
     const [x, y, z, yaw] = m.p;
-    Object.assign(c.s, { x, y, z, yaw }); c.hedef = { x, y, z, yaw, pitch: 0, anim: 1, egim: 0 };
-    c.K.g.visible = true;
+    Object.assign(c.s, { x, y, z, yaw, pitch: 0, egim: 0, hiz: 0, yerde: true, egik: false, kos: false, geri: false, durbun: false, donmus: false });
+    c.iz.length = 0; c.saat = Akis.saat(); c.ts = -1e15; c.yuk = yukYeni(); c.dustu = 0; Sahne.karakterKaldir?.(c.K); c.K.g.visible = true;
     Sahne.numaraYaz(c.K, m.n);
     if (m.no === G.benNo) {
-      G.ben = O.yeniGovde(x, y, z, yaw); G.olum = null; G.izle = null; G.yanlisKalan = Motor.YANLIS_HAK; G.yaz = ''; G.envanter = []; G.duvar = 0;
+      G.ben = O.yeniGovde(x, y, z, yaw); G.goz = null; G.olum = null; G.izle = null; G.yanlisKalan = Motor.YANLIS_HAK; G.yaz = ''; G.envanter = []; G.duvar = 0;
       kam.yaw = yaw; kam.pitch = 0;
       $('olumPanel').classList.add('gizli'); $('izlePanel').classList.add('gizli');
       kontrolGoster(true); numaramCiz(true); yazCiz(); envCiz();
@@ -585,11 +626,13 @@ const Oyun = (() => {
   function durumGeldi(m) {
     const fark = m.t - G.t;
     if (Math.abs(fark) > 0.3) G.t = m.t; else G.t += fark * 0.1;
-    m.l.forEach(([no, x, y, z, yaw, pitch, anim, egim]) => {
+    // her konum, ne zamana ait olduğuyla birlikte izine eklenir; ekrandaki yeri her karede bu izden okunur (akis.js)
+    const simdi = performance.now(), B = 1 / 200;
+    m.l.forEach(([no, x, y, z, yaw, pitch, anim, egim, yas]) => {
       if (no === G.benNo && G.ben) return;
-      const c = G.govdeler.get(no); if (!c) return;
-      if (Math.hypot(c.hedef.x - x, c.hedef.z - z) > 6) { c.s.x = x; c.s.y = y; c.s.z = z; }
-      c.hedef = { x, y, z, yaw, pitch, anim, egim };
+      const c = G.govdeler.get(no), ts = m.ps - (yas || 0); if (!c || ts < c.ts + 4) return;      // aynı konum ikinci kez geldi
+      if (ts - c.ts > 700) c.saat = Akis.saat();      // uzun ara (sekmesi kapalıydı): bekletmeden devam
+      c.ts = ts; Akis.geldi(c.saat, ts, simdi); Akis.ekle(c.iz, ts, x * B, z * B, y * B, yaw * B, (anim & 3) === 3 ? 1 : 0, [pitch * B, anim, egim * B]);
     });
     if (m.b) G.bayrakDurum = m.b;
   }
@@ -756,7 +799,7 @@ const Oyun = (() => {
     const n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
     for (let i = 0; i < n; i++) {
       const ol = O.adim(p, g, h);
-      ol.forEach(o => { if (o.tip === 'zipla') Ses.zipla(); else if (o.tip === 'indi') Ses.indi(o.guc); });
+      ol.forEach(o => { if (o.tip === 'zipla') Ses.zipla(); else if (o.tip === 'indi') { Ses.indi(o.guc); G.inisV -= Math.min(1.1, o.guc * 0.11); } });
       g.zipla = false;
     }
     // duvara sürtünme / yüz saklama sayacı
@@ -775,15 +818,13 @@ const Oyun = (() => {
       if (e[1] <= 0) { const i = G.envanter.indexOf(e); eve({ tip: 'kullan', i, tur: 'durbun' }); G.envanter.splice(i, 1); G.durbunDokun = false; akis('🔭 Dürbünün pili bitti.'); envCiz(); }
       G.pilT = (G.pilT || 0) - dt; if (G.pilT <= 0) { G.pilT = 0.5; envCiz(); }
     }
-    // adım sesi
+    // konum gönder (saniyede 15; zamanıyla birlikte)
     const hiz = Math.hypot(p.vx, p.vz);
-    if (p.yerde && hiz > 1.5 && !p.egik) { G.adimT -= dt * hiz / 3.8; if (G.adimT <= 0) { G.adimT = 0.42; Ses.adim(0.6, hiz > 4.5); } }
-    // konum gönder
-    if (G.t - G.sonGonder > 1 / 15 || G.t < G.sonGonder) {
+    if (G.t - G.sonGonder > 1 / 15 - dt / 2 || G.t < G.sonGonder) {
       G.sonGonder = G.t;
       const geri = (g.ileri < -0.3) ? 8 : 0;
       const anim = (p.yerde ? 1 : 0) | (hiz > 0.6 ? 2 : 0) | (p.egik ? 4 : 0) | geri | (durbunAktif() ? 16 : 0) | (G.t < G.donmaBit ? 32 : 0) | (hiz > 4.5 ? 64 : 0);
-      eve({ tip: 'ben', d: [r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), r2(p.pitch), anim, r2(p.egim), r2(p.vx), r2(p.vz)] });
+      eve({ tip: 'ben', t: Math.round(kareAn), d: [r3(p.x), r3(p.y), r3(p.z), r3(p.yaw), r3(p.pitch), anim, r3(p.egim), r2(p.vx), r2(p.vz)] });
     }
   }
 
@@ -824,7 +865,8 @@ const Oyun = (() => {
   }
 
   // ---------- Ana döngü ----------
-  let son = performance.now(), elleSur = 0, menuT = 0, ipucuT = 0, hudT = 0, sesT = 0;
+  const DUR = {};
+  let son = performance.now(), kareAn = son, elleSur = 0, menuT = 0, ipucuT = 0, hudT = 0, sesT = 0;
   function kare(dt) {
     if (G && G.faz !== 'son') {
       G.t += dt;
@@ -835,25 +877,26 @@ const Oyun = (() => {
         if (n !== G.sonGeriSayi) { G.sonGeriSayi = n; if (n > 0 && n <= 3) { buyuk(String(n), n === 3 ? 'Numaraları ezberlemeye hazır ol!' : '', 900); Ses.geriSayim(); } else if (n <= 0) { buyuk('🔔 ZİL ÇALDI!', 'Numaraları yaz!', 900); Ses.zil(); } }
       }
       if (G.ben && G.faz === 'oyun') benimKare(dt);
+      if (Sahne.hazir && G.gercekTur !== G.tur) { G.gercekTur = G.tur; gercekGovdeler(); }
       // diğer öğrenciler
       const kp = Sahne.camera.position;
       G.govdeler.forEach((c, no) => {
-        if (G.olu.has(no)) { c.K.g.visible = false; c.et.visible = false; return; }
         const s = c.s;
+        if (G.olu.has(no)) {
+          c.et.visible = false;
+          if (c.dustu > 0 && (c.dustu -= dt) > 0) { if (!s.yerde) { const yer = O.zeminY(s.x, s.z, s.y + 0.3); c.vy -= 20 * dt; s.y += c.vy * dt; if (s.y <= yer) { s.y = yer; s.yerde = true; } } Sahne.karakterGuncelle(c.K, s, dt); return; }
+          if (c.dustu < 0) { c.dustu = 0; Sahne.toz?.(s.x, s.y + 0.35, s.z); } c.K.g.visible = false; return;
+        }
         let donmus = false, durbun = false, geri = false, kos = false;
         if (no === G.benNo && G.ben) {
           const p = G.ben;
-          Object.assign(s, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, hiz: Math.hypot(p.vx, p.vz), yerde: p.yerde, egik: p.egik, egim: p.egim });
-        } else {
-          const H = c.hedef, k = 1 - Math.exp(-dt * 12);
-          s.x += (H.x - s.x) * k; s.y += (H.y - s.y) * k; s.z += (H.z - s.z) * k;
-          let fark = H.yaw - s.yaw; while (fark > Math.PI) fark -= 2 * Math.PI; while (fark < -Math.PI) fark += 2 * Math.PI; s.yaw += fark * k;
-          s.pitch += ((H.pitch || 0) - (s.pitch || 0)) * k; s.egim = (s.egim || 0) + ((H.egim || 0) - (s.egim || 0)) * k;
-          const a = H.anim | 0;
+          Object.assign(s, { x: p.x, y: yukseklik(c.yuk, p.x, p.y, p.z, p.yerde, dt), z: p.z, yaw: p.yaw, pitch: p.pitch, hiz: Math.hypot(p.vx, p.vz), yerde: p.yerde, egik: p.egik, egim: p.egim }); kos = s.hiz > 4.5; donmus = G.t < G.donmaBit;
+        } else if (Akis.bak(c.iz, Akis.an(c.saat, kareAn, dt * 1000), DUR)) {
+          const [bas, a, yat] = DUR.n, k = 1 - Math.exp(-dt * 14);
+          s.x = DUR.x; s.z = DUR.z; s.yaw = DUR.yaw; s.pitch += (bas - s.pitch) * k; s.egim += (yat - s.egim) * k;
           s.hiz = a & 2 ? (a & 64 ? 5.4 : a & 4 ? 1.7 : 3.6) : 0; s.yerde = !!(a & 1); s.egik = !!(a & 4);
           geri = !!(a & 8); durbun = !!(a & 16); donmus = !!(a & 32); kos = !!(a & 64);
-          // ayak sesleri
-          if (s.yerde && a & 2 && !(a & 4)) { c.adimT -= dt * (kos ? 1.5 : 1); if (c.adimT <= 0) { c.adimT = 0.42; const g2 = sesGucu(s.x, s.y, s.z, 20); if (g2 > 0.02) Ses.adim(g2 * 0.8, kos); } }
+          s.y = yukseklik(c.yuk, DUR.x, DUR.y, DUR.z, s.yerde, dt);
         }
         s.geri = geri; s.durbun = durbun; s.donmus = donmus; s.kos = kos;
         Sahne.karakterGuncelle(c.K, s, dt);
@@ -887,6 +930,8 @@ const Oyun = (() => {
       menuT += dt;
       Sahne.menuKamera(menuT);
     }
+    // ekrandaki kendi ellerim
+    { const b = G && G.faz !== 'son' ? G.ben : null, e = b && G.envanter[G.secili], h = b ? Math.hypot(b.vx, b.vz) : 0; Sahne.elDurumu?.(b ? { hiz: h, kos: h > 4.5, egik: b.egik, yerde: b.yerde, esya: e && e[0] !== 'durbun' ? e[0] : null, donmus: G.t < G.donmaBit, yaziyor: G.yaz.length > 0, yazi: G.yaz, faz: G.adimFaz } : null); }
     Sahne.ciz(dt, G ? G.t : menuT);
   }
   function kameraKare(dt) {
@@ -896,7 +941,12 @@ const Oyun = (() => {
       const sersem = t < G.sersemBit;
       const roll = -p.egim * 0.13 + (sersem ? Math.sin(t * 3.1) * 0.12 : 0);
       const yawS = kam.yaw + (sersem ? Math.sin(t * 2.3) * 0.08 : 0);
-      Sahne.kameraFP(goz.x, goz.y, goz.z, yawS, kam.pitch + (sersem ? Math.sin(t * 1.7) * 0.06 : 0), roll, durbunAktif() ? 16 : 72);
+      // göz: basamakta akar, çömelince ve yere inince yumuşak iner; adımla birlikte belli belirsiz oynar (yalnız çizim)
+      const B = G.govdeler.get(G.benNo), boy = goz.y - p.y; G.goz = G.goz === null ? boy : G.goz + (boy - G.goz) * (1 - Math.exp(-dt / 0.072));
+      G.inisV += (-G.inis * 190 - G.inisV * 21) * dt; G.inis = Math.max(-0.09, G.inis + G.inisV * dt);
+      const A = B && Sahne.adimHali?.(B.K), g = A && !durbunAktif() ? A.guc : 0, f = A ? A.faz * 2 * Math.PI : 0, yan = g * (0.0045 + 0.002 * (A?.kos || 0)) * Math.sin(f); if (A) G.adimFaz = A.faz;
+      const y = (B ? B.s.y : p.y) + G.goz + G.inis + g * (0.0070 + 0.0065 * (A?.kos || 0)) * Math.sin(2 * f - 1.3);
+      Sahne.kameraFP(goz.x - Math.sin(yawS) * yan, y, goz.z + Math.cos(yawS) * yan, yawS, kam.pitch + (sersem ? Math.sin(t * 1.7) * 0.06 : 0), roll, durbunAktif() ? 16 : 72);
     } else if (G.olum && G.olum.dogusT !== null) {
       // öldüğün yerden, seni eleyene bak
       const o = G.olum, k = G.govdeler.get(o.katil);
@@ -951,7 +1001,7 @@ const Oyun = (() => {
     } else $('bayrakYazi').classList.add('gizli');
   }
   function dongu(simdi) {
-    const dt = Math.min(0.05, Math.max(0, (simdi - son) / 1000)); son = simdi;
+    const dt = Math.min(0.05, Math.max(0, (simdi - son) / 1000)); son = kareAn = simdi;
     if (!elleSur || simdi - elleSur > 500) { elleSur = 0; kare(dt); }
     requestAnimationFrame(dongu);
   }
@@ -973,7 +1023,7 @@ const Oyun = (() => {
     return l;
   }
   return {
-    kare(ms = 16, n = 1) { elleSur = performance.now(); for (let i = 0; i < n; i++) kare(ms / 1000); return Oyun.durum(); },
+    kare(ms = 16, n = 1) { elleSur = performance.now(); for (let i = 0; i < n; i++) { kareAn = performance.now(); kare(ms / 1000); } return Oyun.durum(); },
     serbest() { elleSur = 0; },
     durum() { return G ? { faz: G.faz, tur: G.tur, t: +G.t.toFixed(2), benNo: G.benNo, numara: G.numara[G.benNo], yanlisKalan: G.yanlisKalan, puan: G.puan, ben: G.ben && { x: +G.ben.x.toFixed(1), y: +G.ben.y.toFixed(1), z: +G.ben.z.toFixed(1) }, olu: [...G.olu], envanter: G.envanter, duvar: +G.duvar.toFixed(2) } : { mod }; },
     tusBas(k, v = true) { if (v) tus.add(k); else tus.delete(k); },

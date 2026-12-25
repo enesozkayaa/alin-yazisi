@@ -3,14 +3,14 @@
 // Oyunu güncelleyip yüklerken ONBELLEK numarasını 1 artır (oyun.js SURUM ile aynı).
 // =============================================================
 
-const ONBELLEK = 'alin-yazisi-v2';
+const ONBELLEK = 'alin-yazisi-v3';
 const DOSYALAR = [
-  './', 'index.html', 'style.css', 'okul.js', 'motor.js', 'sahne.js', 'ag.js', 'ses.js', 'oyun.js',
+  './', 'index.html', 'style.css', 'okul.js', 'akis.js', 'motor.js', 'gorsel.js', 'doku.js', 'gok.js', 'sekil.js', 'bina.js', 'esya.js', 'bahce.js', 'insan-veri.js', 'model.js', 'hareket.js', 'karakter.js', 'karakter-eski.js', 'efekt.js', 'eller-veri.js', 'eller.js', 'sahne.js', 'ag.js', 'ses.js', 'oyun.js',
   'manifest.webmanifest', 'ikonlar/ikon-192.png', 'ikonlar/ikon-512.png',
 ];
 
 self.addEventListener('install', olay => {
-  olay.waitUntil(caches.open(ONBELLEK).then(o => o.addAll(DOSYALAR.map(d => new Request(d, { cache: 'reload' })))));
+  olay.waitUntil(caches.open(ONBELLEK).then(o => Promise.all(DOSYALAR.map(d => o.add(new Request(d, { cache: 'reload' })).catch(() => {})))));
   self.skipWaiting();
 });
 self.addEventListener('activate', olay => {
