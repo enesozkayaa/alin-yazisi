@@ -134,6 +134,9 @@ uniform vec3 zGokOrt;
     C.lights_fragment_end = `
 #if defined( RE_IndirectDiffuse )
 {
+	#if defined( ZHEPSI ) && defined( RE_IndirectSpecular )
+		radiance *= vMB.z;
+	#endif
 	#ifdef ZCAM
 		float ziG = 1.0 - 0.75 * zIcte;
 		#if defined( RE_IndirectSpecular )
@@ -162,20 +165,33 @@ uniform vec3 zGokOrt;
     C.map_fragment = `
 float zPuruz = 1.0, zOyuk = 1.0, zEk = 0.0;
 #ifdef ZPAKET
+	#ifdef ZHEPSI
+	vec4 zRenkT = texture( zDiziR, vec3( vMapUv, floor( vMA.x + 0.5 ) ) );
+	#else
 	vec4 zRenkT = texture2D( map, vMapUv );
+	#endif
 	diffuseColor.rgb *= zRenkT.rgb;
 	zPuruz = zRenkT.a;
 #else
 ` + C.map_fragment + '\n#endif\n';
     C.normal_fragment_maps = `
 #ifdef ZPAKET
-	{ vec4 zNT = texture2D( normalMap, vNormalMapUv );
+	{
+	#ifdef ZHEPSI
+	  vec4 zNT = texture( zDiziN, vec3( vNormalMapUv, floor( vMA.x + 0.5 ) ) );
+	#else
+	  vec4 zNT = texture2D( normalMap, vNormalMapUv );
+	#endif
 	  vec3 mapN; mapN.xy = zNT.xy * 2.0 - 1.0; mapN.z = sqrt( max( 0.05, 1.0 - dot( mapN.xy, mapN.xy ) ) );
 	  mapN.xy *= normalScale; zOyuk = zNT.b; zEk = zNT.a;
+	  #ifdef ZHEPSI
+	  mapN.xy *= vMA.w;
+	  #endif
 	  normal = normalize( tbn * mapN ); }
 #else
 ` + C.normal_fragment_maps + '\n#endif\n';
-    C.roughnessmap_fragment += '\n#ifdef ZPAKET\n\troughnessFactor *= zPuruz;\n#endif\n';
+    C.roughnessmap_fragment += '\n#ifdef ZPAKET\n\troughnessFactor *= zPuruz;\n#endif\n#ifdef ZHEPSI\n\troughnessFactor *= vMA.y;\n#endif\n';
+    C.metalnessmap_fragment += '\n#ifdef ZHEPSI\n\tmetalnessFactor *= vMA.z;\n#endif\n';
     C.aomap_fragment += `
 #ifdef ZPAKET
 	reflectedLight.indirectDiffuse *= zOyuk;
@@ -212,6 +228,7 @@ float zPuruz = 1.0, zOyuk = 1.0, zEk = 0.0;
     ren.render(tamSahne, tamKam);
   }
 
+  const tamCiz = mat => { tamMesh.material = mat; ren.render(tamSahne, tamKam); };      // seçili hedefe (dizi dokunun bir katına) çiz
   function gpuAdi() {
     try { const g = ren.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { return ''; }
   }
@@ -235,7 +252,7 @@ float zPuruz = 1.0, zOyuk = 1.0, zEk = 0.0;
     ren = new T.WebGLRenderer({ canvas: k, antialias: duz || dokun, powerPreference: 'high-performance', stencil: false });
     ren.outputColorSpace = T.SRGBColorSpace;
     ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap;
-    { const g = ren.shadowMap, f = g.render; g.render = (...a) => { ortuBitir(); f.apply(g, a); }; }
+    { const g = ren.shadowMap, f = g.render; g.render = (...a) => { ortuBitir(); for (const q of golgeDar) q.setDrawRange(0, q.userData.kademe[0]); f.apply(g, a); for (const q of golgeDar) q.setDrawRange(0, q.userData.kademe[1]); }; }
     ren.info.autoReset = false;
     otomatik = kayit === 'oto';
     kalite = otomatik ? tahminiKalite() : kayit;
@@ -612,6 +629,8 @@ void main() {
   const _o1 = new T.Vector3(), _o2 = new T.Vector3(), sonUzak = new T.Vector3(1e9, 0, 0), onceki = new T.Matrix4(), _vp = new T.Matrix4(); let oncekiVar = false;
   // Uzak gölge haritasında çizilmeyecekler (binanın içindeki eşyalar: güneşi zaten duvarlar keser)
   const uzakHaric = []; let haricVar = false;
+  // Tek pakette toplanmış ağlarda önce gölge atan üçgenler durur: gölge çizilirken yalnız o kadarı kullanılır
+  const golgeDar = []; function golgeTopla(scene) { golgeDar.length = 0; scene.traverse(o => { const g = o.geometry; if (g?.userData.golgeDar && !golgeDar.includes(g)) { golgeDar.push(g); if (!g.userData.kademe[0]) o.castShadow = false; } }); }
   function haricAyarla(v) { if (v === haricVar) return; haricVar = v; for (const m of uzakHaric) m.castShadow = !v; }
   let sahneEk = null;             // parçacıklar (ayrı sahne: yumuşak kenarlı çizilir)
   let ustSahne = null;            // isim etiketleri, hasar sayıları (film efektinden etkilenmez)
@@ -794,8 +813,8 @@ void main() {
   }
 
   return {
-    uzakHaric,
-    netMat, GLSL_LAMBA, get icKam() { return icKam; }, set icKam(x) { icKam = x; }, yansimaCek, kur, ciz, boyutla, gunesKur, gunesAyarla, golgeYenile, ortamGokten, ortamYakala, kaliteAyarla, uygula, ortakEkle, gecis, gec, hedef,
+    uzakHaric, golgeTopla,
+    netMat, GLSL_LAMBA, get icKam() { return icKam; }, set icKam(x) { icKam = x; }, yansimaCek, kur, ciz, boyutla, gunesKur, gunesAyarla, golgeYenile, ortamGokten, ortamYakala, kaliteAyarla, uygula, ortakEkle, gecis, gec, tamCiz, hedef,
     ORTAK, KARE: kare, SEVIYE, SIRA, ORT,
     degisince(f) { dinleyen.push(f); }, onarinca(f) { onaranlar.push(f); },
     // izlenen nokta, gölge alanı çarpanı ve hız bulanıklığı

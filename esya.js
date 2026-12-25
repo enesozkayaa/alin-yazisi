@@ -249,7 +249,7 @@ const Esya = (() => {
     function ekLevha(F) { F.k('metal', 0, -0.012, 0.004, 0.385, 0.144, 0.007, '#b9bab6', 0.002); return F; }
     // Her odanın eşyası ayrı parça olur: görünmeyen odanınki çizilmez
     def.forEach((L, kt) => [0, 3].forEach(i => {
-      const g = new T.Group(); g.name = 'esya' + kt; L[i].t.bitir(g, M); g.children.forEach(m => { if (/^(resim|resimP|kasa|kumasG)$/.test(m.name)) m.castShadow = false; });
+      const g = new T.Group(); g.name = 'esya' + kt; L[i].t.bitir(g, M, { golgeYok: /^kasa$/ }); g.children.forEach(m => { if (/^(resim|resimP|kasa|kumasG)$/.test(m.name)) m.castShadow = false; });
       if (i) { g.name += 'k'; Bina.ekle(scene, g, kt, 2); Gorsel.ortuEkle(scene, g, new T.Box3().setFromObject(g)); return; }
       const O = Okul.ODALAR.filter(o => o.kat === kt && o.tur !== 'koridor'), uz = (o, x, z) => Math.hypot(Math.max(o.x1 - x, 0, x - o.x2), Math.max(o.z1 - z, 0, z - o.z2)), no = (x, y, z) => { let e = 0, en = 1e9; O.forEach((o, j) => { const u = uz(o, x, z); if (u < en) { en = u; e = j; } }); return e; };
       for (const [ad, q] of Sekil.grupBol(g, no)) { Bina.ekle(scene, q, kt, 1); const o = O[ad], B = new T.Box3().setFromObject(q); Gorsel.ortuEkle(scene, q, B.intersect(new T.Box3(new T.Vector3(o.x1 + 0.05, B.min.y, o.z1 + 0.05), new T.Vector3(o.x2 - 0.05, B.max.y, o.z2 - 0.05)))); }

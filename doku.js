@@ -548,7 +548,7 @@ void main() {
     ren.setRenderTarget(eskiH);
     [m1, m2, m3].forEach(m => m.dispose()); yuk.dispose();
   }
-  function yenile() { depo.forEach((s, ad) => boya(ad, s)); gurultuKur(); }
+  function yenile() { depo.forEach((s, ad) => boya(ad, s)); if (dizi) diziCiz(); gurultuKur(); }
   // Büyük leke gürültüsü (bütün duvarlar ve zemin kullanır)
   function gurultuKur() {
     const n = 256, r = new T.WebGLRenderTarget(n, n, { depthBuffer: false, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true });
@@ -560,6 +560,14 @@ void main() {
   // ================= Malzeme =================
   // o: { renk, metal, puruz, normal, olcek (dokuyu büyüt), kir (duvar kiri), pas, gecir (ışık geçirgenliği), ruzgar, cift, toz }
   const GLSL_ORTAK = /* glsl */`
+#ifdef ZHEPSI
+uniform mediump sampler2DArray zDiziR, zDiziN; varying vec4 vMA, vMB;
+#define ZKR vMB.x
+#define ZGT( u, f ) texture2DLodEXT( zGurultu, u, max( 0.0, log2( length( vViewPosition ) * 0.41 * f ) ) )
+#else
+#define ZKR zKir
+#define ZGT( u, f ) texture2D( zGurultu, u )
+#endif
 uniform sampler2D zGurultu; uniform float zPas, zKir, zTozMik; uniform vec3 zToz;
 #ifdef ZPARLAK
 uniform float zSSR; uniform vec3 zLambaP, zGokR;
@@ -580,12 +588,20 @@ uniform float zSSR; uniform vec3 zLambaP, zGokR;
 	metalnessFactor *= zEk;
 #endif
 #if defined( ZKIR ) && ! defined( ZBASIT )
-	{ vec4 zg1 = texture2D( zGurultu, zdp.xz * 0.031 + zdp.y * vec2( 0.021, 0.017 ) ), zg2 = texture2D( zGurultu, zdp.xz * 0.23 + zdp.y * vec2( 0.13, 0.19 ) );
-	  diffuseColor.rgb *= mix( 1.0, 0.66 + 0.66 * mix( zg1.r, zg2.g, 0.4 ), zKir );
-	  float zdik = 1.0 - abs( zdn.y ), zak = texture2D( zGurultu, vec2( dot( zdp.xz, vec2( 0.83, 0.61 ) ) * 0.42, zdp.y * 0.035 ) ).b;
-	  diffuseColor.rgb *= 1.0 - zKir * zdik * 0.45 * smoothstep( 0.48, 0.74, zak );
+	#ifdef ZHEPSI
+	if ( ZKR > 0.004 )
+	#endif
+	{ vec4 zg1 = ZGT( zdp.xz * 0.031 + zdp.y * vec2( 0.021, 0.017 ), 0.031 ), zg2 = ZGT( zdp.xz * 0.23 + zdp.y * vec2( 0.13, 0.19 ), 0.23 );
+	  diffuseColor.rgb *= mix( 1.0, 0.66 + 0.66 * mix( zg1.r, zg2.g, 0.4 ), ZKR );
+	  float zdik = 1.0 - abs( zdn.y ), zak = ZGT( vec2( dot( zdp.xz, vec2( 0.83, 0.61 ) ) * 0.42, zdp.y * 0.035 ), 0.42 ).b;
+	  diffuseColor.rgb *= 1.0 - ZKR * zdik * 0.45 * smoothstep( 0.48, 0.74, zak );
 	  float zus = smoothstep( 0.55, 0.95, zdn.y ) * smoothstep( 0.42, 0.62, zg2.g );
-	  diffuseColor.rgb = mix( diffuseColor.rgb, zToz * 0.8, zKir * zus * 0.35 ); }
+	  diffuseColor.rgb = mix( diffuseColor.rgb, zToz * 0.8, ZKR * zus * 0.35 ); }
+#endif
+#ifdef ZHEPSI
+	if ( vMB.w > 1.5 ) diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.34, 0.56, 0.10 ) ) ) * vec3( 1.06, 1.0, 0.92 ), diffuseColor.rgb, 0.62 ) * 0.92;      // kiremit
+	else if ( vMB.w > 0.5 ) { vec3 zv = max( vColor, vec3( 0.01 ) ); float zl = dot( diffuseColor.rgb / zv, vec3( 0.34, 0.56, 0.10 ) ) / 0.86; diffuseColor.rgb = zv * mix( 1.0, zl, 0.62 ); }      // sıva
+	diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) * vec3( 1.07, 1.0, 0.90 ), vMB.y );      // ahşap
 #endif
 #ifdef ZTOZLU
 	{ float ztg = texture2D( zGurultu, zdp.xz * 0.9 + zdp.y * vec2( 0.7, 0.4 ) ).g, zt = zTozMik * ( 0.35 + 0.65 * smoothstep( 0.2, 0.9, zdn.y ) ) * smoothstep( 0.42, 0.70, ztg );
@@ -606,9 +622,9 @@ uniform float zSSR; uniform vec3 zLambaP, zGokR;
   function derle(sh) {
     Gorsel.ortakEkle(sh);
     Object.assign(sh.uniforms, this.userData.u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float zUvO;\n#ifdef ZRUZGAR\nattribute float zAgirlik; uniform float zZaman; uniform vec4 zRuzgar;\n#endif')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float zUvO;\n#ifdef ZHEPSI\nattribute float zM; uniform vec4 zMA[ ZHEPSI ], zMB[ ZHEPSI ]; varying vec4 vMA, vMB;\n#endif\n#ifdef ZRUZGAR\nattribute float zAgirlik; uniform float zZaman; uniform vec4 zRuzgar;\n#endif')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n\tvMapUv *= zUvO;\n#endif\n#ifdef USE_NORMALMAP\n\tvNormalMapUv *= zUvO;\n#endif')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>' + GLSL_RUZGAR);
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef ZHEPSI\n\tvMA = zMA[ int( zM + 0.5 ) ]; vMB = zMB[ int( zM + 0.5 ) ];\n#endif\n' + GLSL_RUZGAR);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + GLSL_ORTAK).replace('#include <lights_physical_fragment>', GLSL_YUZEY + '\n#include <lights_physical_fragment>')
       .replace('#include <opaque_fragment>', `
 #ifdef ZPARLAK
@@ -638,6 +654,26 @@ uniform float zSSR; uniform vec3 zLambaP, zGokR;
     else m.customProgramCacheKey = () => 'zpaket';
     return m;
   }
+  // ================= Tek pakette bütün sade boyalar =================
+  // Dokular bir dizi dokunun katları olur, hangi köşenin hangi boya olduğu köşede yazar: bir odanın bütün eşyası tek çizim komutuyla çizilir.
+  // T: [{ ad, doku (yoksa düz), puruz, metal, normal, kir, olcek, ahsap, yansi, tur: 1 sıva · 2 kiremit }]
+  let dizi = null;
+  function diziCiz() {
+    const ren = Gorsel.ren, g = ren.getContext(), eski = ren.getRenderTarget(), U = { tK: { value: null }, zD: { value: new T.Vector4() } }, m = gecisMat('varying vec2 vUv; uniform sampler2D tK; uniform vec4 zD; void main() { gl_FragColor = zD.x < 0.0 ? texture2D( tK, vUv ) : zD; }', U);
+    [[dizi.r, 'map', [1, 1, 1, 1]], [dizi.n, 'normalMap', [0.5, 0.5, 1, 0]]].forEach(([h, ad, duz]) => {
+      dizi.katlar.forEach((d, i) => { if (d) { U.tK.value = pisir(d)[ad]; U.zD.value.set(-1, 0, 0, 0); } else U.zD.value.set(...duz); ren.setRenderTarget(h, i); Gorsel.tamCiz(m); });
+      ren.setRenderTarget(null); ren.state.bindTexture(g.TEXTURE_2D_ARRAY, ren.properties.get(h.texture).__webglTexture); g.generateMipmap(g.TEXTURE_2D_ARRAY); ren.state.unbindTexture();
+    });
+    ren.setRenderTarget(eski); m.dispose();
+  }
+  function paketMat(L) {
+    const katlar = [...new Set(L.map(q => q.doku || ''))], n = boyutBul({ boy: 1 });
+    const yap = renk => { const h = new T.WebGLArrayRenderTarget(n, n, katlar.length), t = h.texture; h.depthBuffer = false; t.type = T.UnsignedByteType; t.format = T.RGBAFormat; t.colorSpace = renk ? T.SRGBColorSpace : T.NoColorSpace; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.wrapS = t.wrapT = T.RepeatWrapping; t.generateMipmaps = false; t.anisotropy = Math.min(dizi0, Gorsel.ren.capabilities.getMaxAnisotropy()); t.userData = { paylasimli: true }; return h; }, dizi0 = Gorsel.kalite === 'dusuk' ? 2 : 8;
+    dizi = { r: yap(true), n: yap(false), katlar: katlar.map(d => d || null) }; diziCiz();
+    const A = L.map(q => new T.Vector4(katlar.indexOf(q.doku || ''), q.puruz ?? 1, q.metal ?? 0, q.normal ?? 1)), B = L.map(q => new T.Vector4(q.kir ?? 0, q.ahsap ?? 0, q.yansi ?? 1, q.tur ?? 0));
+    const m = mat(L[0].doku, { kose: true, kir: 1, metal: 1, puruz: 1, u: { zDiziR: { value: dizi.r.texture }, zDiziN: { value: dizi.n.texture }, zMA: { value: A }, zMB: { value: B } } }); m.userData.u.zUvO.value = 1; m.defines.ZHEPSI = L.length;
+    m.userData.no = Object.fromEntries(L.map((q, i) => [q.ad, i])); m.userData.uv = L.map(q => (q.doku ? 1 / (pisir(q.doku).olcek * (q.olcek ?? 1)) : 1)); m.userData.cift = L.map(q => !!q.cift); return m;
+  }
   // Zayıf cihazlarda kir lekeleri hesaplanmaz
   const tum = [];
   Gorsel.degisince(() => { const b = Gorsel.kalite === 'dusuk'; tum.forEach(m => { if (!!m.defines.ZBASIT !== b) { if (b) m.defines.ZBASIT = 1; else delete m.defines.ZBASIT; m.needsUpdate = true; } }); });
@@ -657,5 +693,5 @@ uniform float zSSR; uniform vec3 zLambaP, zGokR;
     return m;
   }
 
-  return { TARIF, pisir, topluPisir, yenile, gurultuKur, mat, ortak: ortakMat, get depo() { return depo; }, get matlar() { return matDepo; }, KUTUPHANE };
+  return { paketMat, TARIF, pisir, topluPisir, yenile, gurultuKur, mat, ortak: ortakMat, get depo() { return depo; }, get matlar() { return matDepo; }, KUTUPHANE };
 })();

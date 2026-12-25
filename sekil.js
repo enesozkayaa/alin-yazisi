@@ -225,7 +225,7 @@ const Sekil = (() => {
     }
     kes(I.length);
     for (const [ad, q] of L) {
-      const y = new T.BufferGeometry(); for (const k in g.attributes) y.setAttribute(k, g.attributes[k]); y.setIndex(new T.BufferAttribute(new I.constructor(q.i), 1)); if (kd) y.userData.kademe = q.kd;
+      const y = new T.BufferGeometry(); for (const k in g.attributes) y.setAttribute(k, g.attributes[k]); y.setIndex(new T.BufferAttribute(new I.constructor(q.i), 1)); if (kd) { y.userData.kademe = q.kd; y.userData.golgeDar = g.userData.golgeDar; }
       const B = y.boundingBox = new T.Box3(), v = new T.Vector3(); for (const j of q.i) B.expandByPoint(v.set(P[j * 3], P[j * 3 + 1], P[j * 3 + 2])); y.boundingSphere = B.getBoundingSphere(new T.Sphere());
       const n = new T.Mesh(y, m.material); n.name = m.name; n.castShadow = m.castShadow; n.receiveShadow = m.receiveShadow; n.renderOrder = m.renderOrder; n.matrixAutoUpdate = m.matrixAutoUpdate; if (m.customDepthMaterial) n.customDepthMaterial = m.customDepthMaterial; S.set(ad, n);
     }

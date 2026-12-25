@@ -50,7 +50,7 @@ const Sahne = (() => {
   // Bütün boyama programları baştan derlensin: oyunda ilk bakışta takılma olmasın
   async function isit() {
     const ren = Gorsel.ren; menuKamera(2); Gorsel.boyutla(false); Bina.gruplar.forEach(q => { q.g.visible = true; }); camera.updateMatrixWorld();
-    await dene('Prova', provaKur);
+    Gorsel.golgeTopla(scene); await dene('Prova', provaKur);
     if (ren.compileAsync) { ren.setRenderTarget(Gorsel.hedefler.ana || null); try { await Promise.race([ren.compileAsync(scene, camera), new Promise(r => setTimeout(r, 12000))]); } catch (e) { } ren.setRenderTarget(null); }
     Gorsel.golgeYenile(); hazir = true; try { for (let i = 0; i < 3; i++) ciz(1 / 60, i / 60); } finally { hazir = false; } await dene('Prova sonu', provaBitir); cekimNo = -1; menuKamera(0);
   }

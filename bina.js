@@ -15,9 +15,30 @@ const Bina = (() => {
     al(ad) { let y = this.m.get(ad); if (!y) { y = new Yapi(); this.m.set(ad, y); } return y; }
     // torbadaki her malzeme tek ağ olur
     bitir(grup, mat, o = {}) {
+      const L = PAKETLE ? [...this.m].filter(([ad, y]) => !y.bos && hepsiMat().userData.no[ad] !== undefined) : [];
+      if (L.length > 1) { L.forEach(([ad]) => this.m.delete(ad)); grup.add(paketle(L, o.golgeYok || /^$/)); }
       for (const [ad, y] of this.m) { if (y.bos) continue; const m = y.mesh(mat[ad] || M[ad], { golge: o.golge ?? !/^(cam|isik)/.test(ad), al: true }); m.name = ad; m.matrixAutoUpdate = false; grup.add(m); }
       this.m.clear(); return grup;
     }
+  }
+  // Sade boyaların hepsi tek ağda, tek malzemeyle (Doku.paketMat). Önce gölge atanlar sıralanır.
+  const PAKETLE = !/[?&]paket=0/.test(location.search); let hepsiM = null;
+  function hepsiMat() {
+    return hepsiM ??= Doku.paketMat([
+      { ad: 'kasa', doku: 'boya', puruz: 0.8 }, { ad: 'sacb', doku: 'boya', puruz: 0.62, kir: 0.22, normal: 0.7 }, { ad: 'ahsap', doku: 'kaplama', ahsap: 0.26 }, { ad: 'tahta', doku: 'kaplama', puruz: 1.3, normal: 1.8, kir: 0.35, olcek: 1.5 },
+      { ad: 'metal', doku: 'metal', metal: 0.92, puruz: 0.75 }, { ad: 'kumas', doku: 'kumas', olcek: 1.5, cift: true }, { ad: 'beton', doku: 'beton', kir: 0.4 }, { ad: 'tas', doku: 'mozaik', puruz: 1.5, kir: 0.2 }, { ad: 'siva', doku: 'dissiva', kir: 0.16, tur: 1 }, { ad: 'kiremit', doku: 'kiremit', kir: 0.30, tur: 2 },
+      { ad: 'camD', puruz: 0.07, metal: 0.85, yansi: 1.25 }, { ad: 'arac', puruz: 0.24, yansi: 1.15 },
+    ]);
+  }
+  function paketle(L, yok) {
+    const h = hepsiMat(), Q = L.map(([ad, y]) => ({ ad, y, no: h.userData.no[ad], g: !yok.test(ad), kat: h.userData.cift[h.userData.no[ad]] ? 2 : 1 })).sort((a, b) => b.g - a.g); let nv = 0, ni = 0, ng = 0; Q.forEach(q => { nv += q.y.P.length / 3 * q.kat; ni += q.y.I.length * q.kat; if (q.g) ng = ni; });
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), C = new Float32Array(nv * 3), Z = new Float32Array(nv), I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); let v = 0, i = 0;
+    for (const { y, no, kat } of Q) for (let t = 0; t < kat; t++) {      // iki yüzlü kumaş: arka yüz ayrıca eklenir
+      const n = y.P.length / 3, s = h.userData.uv[no], e = t ? -1 : 1; for (let j = 0; j < n * 3; j++) { P[v * 3 + j] = y.P[j]; N[v * 3 + j] = y.N[j] * e; C[v * 3 + j] = y.C[j]; } for (let j = 0; j < n * 2; j++) U[v * 2 + j] = y.U[j] * s; Z.fill(no, v, v + n);
+      const K = y.I; for (let j = 0; j < K.length; j += 3) { I[i++] = K[j] + v; I[i++] = K[j + (t ? 2 : 1)] + v; I[i++] = K[j + (t ? 1 : 2)] + v; } v += n;
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setAttribute('zM', new T.BufferAttribute(Z, 1)); g.setIndex(new T.BufferAttribute(I, 1)); g.userData = { kademe: [ng, ni], golgeDar: true }; g.computeBoundingSphere();
+    const m = new T.Mesh(g, h); m.name = 'hepsi'; m.castShadow = ng > 0; m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
   }
   const kutuDepo = new Map();
   function kutuAl(w, h, d, pah) { const k = `${w.toFixed(3)}|${h.toFixed(3)}|${d.toFixed(3)}|${pah}`; let g = kutuDepo.get(k); if (!g) { g = pah > 0 ? Kutu(w, h, d, pah) : duzKutu(w, h, d); kutuDepo.set(k, g); } return g; }
@@ -203,7 +224,7 @@ const Bina = (() => {
       korkuluk(k, [s * 21.6, KT, -8.06], [s * 21.6, KT, -1.6]); korkuluk(k, [s * 21.63, KT, -1.6], [s * 23.85, KT, -1.6]);
       k.k('kasa', s * 21.59, KT - 0.31, -4.85, 0.05, 0.325, 6.5, '#d9d5ca', 0.006).k('kasa', s * 22.75, KT - 0.31, -1.59, 2.3, 0.325, 0.05, '#d9d5ca', 0.006);
     });
-    const g = new T.Group(); g.name = 'kabuk' + kt; tb.bitir(g, M); g.children.forEach(m => { if (/^(mozaik|marley|parke|seramik|linolyum|metal)$/.test(m.name)) m.castShadow = false; });
+    const g = new T.Group(); g.name = 'kabuk' + kt; tb.bitir(g, M, { golgeYok: /^metal$/ }); g.children.forEach(m => { if (/^(mozaik|marley|parke|seramik|linolyum|metal)$/.test(m.name)) m.castShadow = false; });
     if (!kt) { const t2 = new Torba(), k2 = new Kalem(t2), l = LAMBA.find(x => x.titrek); gomme(k2, 'isikT', l.x, tv); t2.bitir(g, M); }
     return g;
   }
